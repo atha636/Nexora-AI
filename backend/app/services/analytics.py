@@ -220,6 +220,8 @@ _SUMMARIES = {
     "lead.deleted": "Lead deleted",
     "lead.bulk_updated": "Leads updated in bulk",
     "lead.bulk_deleted": "Leads deleted in bulk",
+    "leads.imported": "Leads imported from a file",
+    "report.exported": "Report exported",
     "member.added": "Teammate added",
     "sale.recorded": "Sale recorded",
     "document.uploaded": "Document uploaded",

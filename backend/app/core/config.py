@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     max_chunks_per_document: int = 2000
     max_documents_per_org: int = 50  # keeps a free-tier database from filling up
 
+    # ---- Lead import ----
+    max_import_bytes: int = 2 * 1024 * 1024  # 2 MB per CSV/Excel file
+    max_import_rows: int = 1000  # leads per import; split bigger files
+    max_leads_per_org: int = 20000  # keeps a free-tier database from filling up
+
     # ---- Security and reliability (Phase 10) ----
     rate_limit_enabled: bool = True
     # Set TRUST_PROXY_HEADERS=true behind a proxy that sets X-Forwarded-For (Render does), so rate limits

@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import account, agent, approvals, auth, dashboard, documents, emails, health, insights, leads, notifications, observability, sales, tasks, reports, team, views, workflows
+from app.api.v1 import account, agent, lead_import, approvals, auth, dashboard, documents, emails, health, insights, leads, notifications, observability, sales, tasks, reports, team, views, workflows
 from app.core.config import get_settings
 from app.core.logging_safety import install_redaction
 from app.db.session import get_session_factory
@@ -97,6 +97,7 @@ for r in (
     auth.router,
     team.router,
     account.router,
+    lead_import.router,  # before leads.router: /leads/import/... must not be read as a lead id
     leads.router,
     sales.router,
     documents.router,
