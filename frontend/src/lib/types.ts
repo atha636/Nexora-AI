@@ -628,3 +628,30 @@ export interface NewTask {
   assigned_to?: string | null
   notes?: string | null
 }
+
+// ---- Lead import ----
+export interface ImportRow {
+  row: number
+  status: 'ok' | 'error' | 'duplicate'
+  message: string
+  values: Record<string, string | null>
+}
+export interface ImportPreview {
+  filename: string
+  headers: string[]
+  mapping: Record<string, string | null>
+  total_rows: number
+  ok: number
+  errors: number
+  duplicates: number
+  rows: ImportRow[]
+  problems: ImportRow[]
+  can_import: boolean
+  note: string
+}
+export interface ImportResult {
+  created: number
+  skipped_duplicates: number
+  failed: number
+  problems: ImportRow[]
+}

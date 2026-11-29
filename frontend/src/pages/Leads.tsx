@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, KanbanSquare, Plus, Search, Table2, Trash2, Users } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, KanbanSquare, Plus, Upload, Search, Table2, Trash2, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PriorityBadge, StatusBadge } from '../components/leads/Badges'
 import LeadBoard from '../components/leads/LeadBoard'
+import ImportLeads from '../components/leads/ImportLeads'
 import LeadForm from '../components/leads/LeadForm'
 import SavedViews from '../components/leads/SavedViews'
 import { Button } from '../components/ui/Button'
@@ -39,6 +40,7 @@ export default function Leads() {
   const { can } = useAuth()
   const toast = useToast()
   const queryClient = useQueryClient()
+  const [importing, setImporting] = useState(false)
 
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState<LeadQuery>({
@@ -192,6 +194,11 @@ export default function Leads() {
               </button>
             ))}
           </div>
+          {can('manager') && (
+            <Button variant="outline" onClick={() => setImporting(true)}>
+              <Upload className="h-4 w-4" aria-hidden /> Import
+            </Button>
+          )}
           <Button onClick={() => setEditing('new')}>
             <Plus className="h-4 w-4" aria-hidden /> New lead
           </Button>
@@ -437,6 +444,7 @@ export default function Leads() {
         </>
       )}
 
+      <ImportLeads open={importing} onClose={() => setImporting(false)} />
       <Modal open={editing !== null} title={editing === 'new' ? 'New lead' : 'Edit lead'} onClose={() => setEditing(null)}>
         {editing && (
           <LeadForm

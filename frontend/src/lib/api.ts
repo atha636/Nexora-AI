@@ -1,6 +1,8 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  ImportPreview,
+  ImportResult,
   AppNotification,
   ActivityItem,
   ObservabilityStats,
@@ -184,6 +186,26 @@ export const leadsApi = {
   bulkDelete: async (ids: string[]) => (await api.post<{ deleted: number }>('/leads/bulk-delete', { ids })).data,
   bulkUpdate: async (ids: string[], changes: { status?: LeadStatus; priority?: LeadPriority }) =>
     (await api.post<{ updated: number }>('/leads/bulk-update', { ids, ...changes })).data,
+}
+
+const importForm = (file: File, mapping: Record<string, string | null>) => {
+  const form = new FormData()
+  form.append('file', file)
+  // Nothing chosen yet: send nothing, and the server detects the columns itself.
+  if (Object.keys(mapping).length) form.append('mapping', JSON.stringify(mapping))
+  return form
+}
+
+export const importApi = {
+  /** `mapping` empty = let the server guess the columns. */
+  preview: async (file: File, mapping: Record<string, string | null>) =>
+    (await api.post<ImportPreview>('/leads/import/preview', importForm(file, mapping), { timeout: 60_000 })).data,
+  commit: async (file: File, mapping: Record<string, string | null>, onDuplicate: 'skip' | 'import') => {
+    const form = importForm(file, mapping)
+    form.append('on_duplicate', onDuplicate)
+    return (await api.post<ImportResult>('/leads/import', form, { timeout: 120_000 })).data
+  },
+  template: async () => (await api.get<Blob>('/leads/import/template.csv', { responseType: 'blob' })).data,
 }
 
 export const reportsApi = {
