@@ -1,6 +1,7 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  LeadNote,
   ImportPreview,
   ImportResult,
   AppNotification,
@@ -328,6 +329,16 @@ export const notificationsApi = {
   list: async () => (await api.get<{ items: AppNotification[]; unread: number }>('/notifications', { params: { limit: 20 } })).data,
   read: async (id: string) => (await api.post<AppNotification>(`/notifications/${id}/read`)).data,
   readAll: async () => (await api.post<{ marked: number }>('/notifications/read-all')).data,
+}
+
+// ---------- lead notes ----------
+export const notesApi = {
+  list: async (leadId: string) => (await api.get<LeadNote[]>(`/leads/${leadId}/notes`)).data,
+  add: async (leadId: string, body: string, mentions: string[]) =>
+    (await api.post<LeadNote>(`/leads/${leadId}/notes`, { body, mentions })).data,
+  update: async (leadId: string, id: string, changes: { body?: string; mentions?: string[]; pinned?: boolean }) =>
+    (await api.patch<LeadNote>(`/leads/${leadId}/notes/${id}`, changes)).data,
+  remove: async (leadId: string, id: string) => api.delete(`/leads/${leadId}/notes/${id}`),
 }
 
 // ---------- tasks ----------

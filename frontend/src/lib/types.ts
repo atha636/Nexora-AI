@@ -655,3 +655,18 @@ export interface ImportResult {
   failed: number
   problems: ImportRow[]
 }
+
+// ---- Lead notes ----
+export interface LeadNote {
+  id: string
+  lead_id: string
+  body: string
+  author_id: string | null
+  author_name: string | null
+  mentions: { id: string; name: string }[]
+  pinned: boolean
+  can_edit: boolean
+  can_delete: boolean
+  created_at: string
+  edited_at: string | null
+}
