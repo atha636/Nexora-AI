@@ -218,6 +218,7 @@ _SUMMARIES = {
     "lead.created": "Lead created",
     "lead.updated": "Lead updated",
     "lead.deleted": "Lead deleted",
+    "note.added": "Note added",
     "lead.bulk_updated": "Leads updated in bulk",
     "lead.bulk_deleted": "Leads deleted in bulk",
     "leads.imported": "Leads imported from a file",
