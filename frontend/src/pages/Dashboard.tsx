@@ -17,6 +17,7 @@ import {
   SalesPerformanceChart,
 } from '../components/charts/Charts'
 import BriefingCard from '../components/dashboard/BriefingCard'
+import HotLeadsCard from '../components/dashboard/HotLeadsCard'
 import { AnimatedNumber } from '../components/ui/AnimatedNumber'
 import { Card, Skeleton } from '../components/ui/Card'
 import { Sparkline } from '../components/ui/Sparkline'
@@ -120,6 +121,7 @@ export default function Dashboard() {
       </div>
 
       <BriefingCard />
+      <HotLeadsCard />
 
       <section aria-label={t('dash.metrics')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {kpiCards.map(({ label, icon: Icon, num, fmt, hint, trend }) => (

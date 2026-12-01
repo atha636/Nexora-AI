@@ -7,6 +7,7 @@ import GenerateEmailModal from '../components/emails/GenerateEmailModal'
 import LeadForm from '../components/leads/LeadForm'
 import LeadChat from '../components/leads/LeadChat'
 import LeadNotes from '../components/leads/LeadNotes'
+import LeadScoreCard from '../components/leads/LeadScoreCard'
 import LeadTasks from '../components/tasks/LeadTasks'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
@@ -155,6 +156,7 @@ export default function LeadDetail() {
             ))}
           </dl>
         </Card>
+        <LeadScoreCard leadId={l.id} />
         <LeadTasks leadId={l.id} />
         <LeadNotes leadId={l.id} />
         <LeadChat leadId={l.id} leadName={l.name} />

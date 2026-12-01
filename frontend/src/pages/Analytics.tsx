@@ -9,6 +9,7 @@ import {
   SalesPerformanceChart,
 } from '../components/charts/Charts'
 import AskAnalytics from '../components/analytics/AskAnalytics'
+import ForecastCard from '../components/analytics/ForecastCard'
 import { Card } from '../components/ui/Card'
 import { inputClass } from '../components/ui/Field'
 import { analyticsApi } from '../lib/api'
@@ -73,6 +74,8 @@ export default function Analytics() {
       </div>
 
       <AskAnalytics />
+
+      <ForecastCard />
 
       <Card className="p-5">
         <p className="text-sm text-slate-400">Revenue in this period</p>

@@ -1,6 +1,9 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  Forecast,
+  HotLead,
+  LeadScore,
   LeadNote,
   ImportPreview,
   ImportResult,
@@ -227,7 +230,14 @@ export const viewsApi = {
 }
 
 // ---------- dashboard & analytics ----------
+export const scoringApi = {
+  hotLeads: async (limit = 8) => (await api.get<HotLead[]>('/scoring/hot-leads', { params: { limit } })).data,
+  lookup: async (ids: string[]) => (await api.post<Record<string, LeadScore>>('/scoring/lookup', { ids })).data,
+  lead: async (id: string) => (await api.get<LeadScore>(`/scoring/leads/${id}`)).data,
+}
+
 export const analyticsApi = {
+  forecast: async () => (await api.get<Forecast>('/analytics/forecast', { params: { horizon: 3 } })).data,
   dashboard: async () => (await api.get<DashboardOverview>('/dashboard/overview')).data,
   briefingSummary: async () => (await api.post<BriefingSummary>('/dashboard/briefing/summary', { language: getLang() }, { timeout: 60_000 })).data,
   briefing: async () => (await api.get<{ items: BriefingItem[] }>('/dashboard/briefing', { params: { language: getLang() } })).data,

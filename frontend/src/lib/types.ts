@@ -670,3 +670,44 @@ export interface LeadNote {
   created_at: string
   edited_at: string | null
 }
+
+// ---- Lead scoring and forecast ----
+export type ScoreBand = 'hot' | 'warm' | 'cold' | 'closed'
+export interface LeadScore {
+  lead_id: string
+  score: number
+  band: ScoreBand
+  reasons: { label: string; points: number }[]
+}
+export interface HotLead extends LeadScore {
+  name: string
+  company: string | null
+  city: string | null
+  status: LeadStatus
+  priority: LeadPriority
+}
+export interface ForecastPoint {
+  month: string
+  revenue: number | null
+  forecast: number | null
+  low: number | null
+  high: number | null
+  partial: boolean
+}
+export interface Forecast {
+  points: ForecastPoint[]
+  enough_data: boolean
+  confidence: 'low' | 'medium' | 'high'
+  trend_pct: number | null
+  next_month: number | null
+  method: string
+  note: string
+  pipeline: {
+    open_leads: number
+    win_rate_pct: number
+    win_rate_basis: string
+    avg_deal: number
+    expected_deals: number
+    expected_revenue: number
+  }
+}

@@ -7,12 +7,13 @@ import LeadBoard from '../components/leads/LeadBoard'
 import ImportLeads from '../components/leads/ImportLeads'
 import LeadForm from '../components/leads/LeadForm'
 import SavedViews from '../components/leads/SavedViews'
+import ScoreBadge from '../components/leads/ScoreBadge'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
 import { inputClass } from '../components/ui/Field'
 import { ConfirmDialog, Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
-import { authApi, errorMessage, leadsApi } from '../lib/api'
+import { authApi, errorMessage, leadsApi, scoringApi } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatDate, titleCase } from '../lib/format'
 import {
@@ -149,6 +150,18 @@ export default function Leads() {
   })
 
   const items = leads.data?.items ?? []
+  // Scores for the leads on this page (one request). If it fails the list simply shows no scores.
+  const ids = items.map((l) => l.id)
+  const scores = useQuery({
+    queryKey: ['leads', 'scores', ids.join(',')],
+    queryFn: () => scoringApi.lookup(ids),
+    enabled: ids.length > 0,
+    staleTime: 30_000,
+  })
+  const scoreOf = (id: string) => {
+    const s = scores.data?.[id]
+    return s ? <ScoreBadge band={s.band} score={s.score} title={s.reasons.map((r) => `${r.label} (${r.points})`).join(', ')} /> : null
+  }
   const total = leads.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const allSelected = items.length > 0 && items.every((l) => selected.has(l.id))
@@ -348,6 +361,7 @@ export default function Leads() {
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <PriorityBadge priority={l.priority} />
                     <StatusBadge status={l.status} />
+                    {scoreOf(l.id)}
                     <span className="text-xs text-slate-500">Contacted: {formatDate(l.last_contacted_at)}</span>
                   </div>
                   <div className="mt-2 flex items-center gap-1">
@@ -404,7 +418,10 @@ export default function Leads() {
                       <PriorityBadge priority={l.priority} />
                     </td>
                     <td className="px-4 py-3">
-                      <StatusBadge status={l.status} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status={l.status} />
+                        {scoreOf(l.id)}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-slate-300">{formatDate(l.last_contacted_at)}</td>
                     <td className="px-4 py-3 text-right">
