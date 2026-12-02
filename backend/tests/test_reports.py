@@ -95,7 +95,8 @@ def test_exports_never_include_other_organizations(client):
 def test_sales_figures_and_csv(client):
     h = signup(client)
     lid = lead(client, h, name="Buyer")
-    when = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+    # The very start of this month, so the test passes on the 1st and 2nd too (months=1 means the current calendar month).
+    when = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=1, microsecond=0).isoformat()
     for amount in (1000, 3000):
         assert client.post("/api/v1/sales", headers=h, json={"amount": amount, "sold_at": when, "lead_id": lid}).status_code == 201
     p = client.get("/api/v1/reports/summary?months=1", headers=h).json()["period"]

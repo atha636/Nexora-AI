@@ -10,6 +10,7 @@ from app.api.deps import AuthContext, get_auth_context, log_activity
 from app.db.models import Lead, OrganizationMember, Sale
 from app.db.session import get_db
 from app.schemas.analytics import SaleCreate, SaleOut
+from app.services.goals import check_achieved
 
 router = APIRouter(prefix="/sales", tags=["sales"])
 
@@ -71,6 +72,7 @@ def record_sale(
         action="sale.recorded",
         details={"amount": float(sale.amount)},
     )
+    check_achieved(db, ctx.organization_id, sale)  # tells people the first time a monthly goal is reached
     db.commit()
     db.refresh(sale)
     return _out(sale)

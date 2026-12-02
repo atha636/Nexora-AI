@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
     Uuid,
 )
 from sqlalchemy.orm import Mapped, deferred, mapped_column
@@ -509,3 +510,33 @@ class LeadNote(Base):
     pinned: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SalesGoal(Base):
+    """A monthly target. `salesperson_id` empty means the whole team's goal."""
+
+    __tablename__ = "sales_goals"
+    __table_args__ = (
+        CheckConstraint("metric IN ('revenue', 'deals')", name="ck_goal_metric"),
+        CheckConstraint("target > 0", name="ck_goal_target_positive"),
+        # One goal per month, metric and person. Two partial indexes because NULLs are never "equal" in a plain unique index.
+        Index(
+            "uq_goal_person", "organization_id", "month", "metric", "salesperson_id", unique=True,
+            postgresql_where=text("salesperson_id IS NOT NULL"), sqlite_where=text("salesperson_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_goal_team", "organization_id", "month", "metric", unique=True,
+            postgresql_where=text("salesperson_id IS NULL"), sqlite_where=text("salesperson_id IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    month: Mapped[str] = mapped_column(String(7))  # "YYYY-MM", in UTC like every other monthly figure
+    metric: Mapped[str] = mapped_column(String(10), default="revenue")
+    target: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    salesperson_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    achieved_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
