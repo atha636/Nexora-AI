@@ -6,6 +6,7 @@ import { LanguageSwitcher } from '../ui/LanguageSwitcher'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import {
   BarChart3,
+  Target,
   FileBarChart,
   BookOpen,
   CheckSquare,
@@ -37,6 +38,7 @@ const nav = [
   { to: '/tasks', label: 'nav.tasks' as const, icon: ListChecks },
   { to: '/knowledge', label: 'nav.knowledge' as const, icon: BookOpen },
   { to: '/analytics', label: 'nav.analytics' as const, icon: BarChart3 },
+  { to: '/goals', label: 'nav.goals' as const, icon: Target },
   { to: '/reports', label: 'nav.reports' as const, icon: FileBarChart },
   { to: '/workflows', label: 'nav.workflows' as const, icon: GitBranch },
   { to: '/emails', label: 'nav.emails' as const, icon: Mail },

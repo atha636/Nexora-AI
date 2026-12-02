@@ -17,6 +17,7 @@ import {
   SalesPerformanceChart,
 } from '../components/charts/Charts'
 import BriefingCard from '../components/dashboard/BriefingCard'
+import GoalsCard from '../components/dashboard/GoalsCard'
 import HotLeadsCard from '../components/dashboard/HotLeadsCard'
 import { AnimatedNumber } from '../components/ui/AnimatedNumber'
 import { Card, Skeleton } from '../components/ui/Card'
@@ -121,6 +122,7 @@ export default function Dashboard() {
       </div>
 
       <BriefingCard />
+      <GoalsCard />
       <HotLeadsCard />
 
       <section aria-label={t('dash.metrics')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

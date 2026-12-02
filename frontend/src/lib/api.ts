@@ -1,6 +1,8 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  Goal,
+  GoalMetric,
   Forecast,
   HotLead,
   LeadScore,
@@ -230,6 +232,14 @@ export const viewsApi = {
 }
 
 // ---------- dashboard & analytics ----------
+export const goalsApi = {
+  list: async (month?: string) => (await api.get<Goal[]>('/goals', { params: month ? { month } : {} })).data,
+  create: async (body: { month: string; metric: GoalMetric; target: number; salesperson_id: string | null }) =>
+    (await api.post<Goal>('/goals', body)).data,
+  update: async (id: string, target: number) => (await api.patch<Goal>(`/goals/${id}`, { target })).data,
+  remove: async (id: string) => api.delete(`/goals/${id}`),
+}
+
 export const scoringApi = {
   hotLeads: async (limit = 8) => (await api.get<HotLead[]>('/scoring/hot-leads', { params: { limit } })).data,
   lookup: async (ids: string[]) => (await api.post<Record<string, LeadScore>>('/scoring/lookup', { ids })).data,

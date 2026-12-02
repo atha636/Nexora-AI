@@ -711,3 +711,23 @@ export interface Forecast {
     expected_revenue: number
   }
 }
+
+// ---- Sales goals ----
+export type GoalMetric = 'revenue' | 'deals'
+export type GoalStatus = 'achieved' | 'on_track' | 'behind' | 'missed' | 'upcoming'
+export interface Goal {
+  id: string
+  month: string
+  metric: GoalMetric
+  target: number
+  salesperson_id: string | null
+  salesperson_name: string | null
+  actual: number
+  pct: number
+  remaining: number
+  status: GoalStatus
+  expected_by_now: number | null
+  projected: number | null
+  days_left: number | null
+  can_edit: boolean
+}

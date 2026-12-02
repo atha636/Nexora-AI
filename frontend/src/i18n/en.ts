@@ -15,6 +15,7 @@ export const en = {
   'nav.knowledge': 'Knowledge',
   'nav.analytics': 'Analytics',
   'nav.reports': 'Reports',
+  'nav.goals': 'Goals',
   'nav.workflows': 'Workflows',
   'nav.emails': 'Emails',
   'nav.approvals': 'Approvals',
