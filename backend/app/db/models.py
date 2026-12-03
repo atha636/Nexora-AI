@@ -540,3 +540,23 @@ class SalesGoal(Base):
     achieved_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class EmailTemplate(Base):
+    """A reusable message with {{placeholders}}, for email or WhatsApp. Shared with the whole organization."""
+
+    __tablename__ = "email_templates"
+    __table_args__ = (
+        CheckConstraint("kind IN ('email', 'whatsapp')", name="ck_template_kind"),
+        UniqueConstraint("organization_id", "name", name="uq_template_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(10), default="email")
+    subject: Mapped[str] = mapped_column(String(200), default="")  # empty for WhatsApp
+    body: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

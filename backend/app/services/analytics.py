@@ -217,6 +217,8 @@ _SUMMARIES = {
     "organization.created": "Workspace created",
     "lead.created": "Lead created",
     "lead.updated": "Lead updated",
+    "lead.contacted": "Lead contacted",
+    "template.created": "Message template created",
     "lead.deleted": "Lead deleted",
     "note.added": "Note added",
     "goal.set": "Sales goal set",

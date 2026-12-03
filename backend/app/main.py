@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import account, agent, lead_import, lead_notes, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, leads, notifications, observability, sales, tasks, reports, team, views, workflows
+from app.api.v1 import account, agent, lead_import, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, leads, notifications, observability, sales, tasks, reports, team, views, workflows
 from app.core.config import get_settings
 from app.core.logging_safety import install_redaction
 from app.db.session import get_session_factory
@@ -116,5 +116,7 @@ for r in (
     views.router,
     scoring.router,
     goals.router,
+    email_templates.router,
+    lead_contact.router,
 ):
     app.include_router(r, prefix="/api/v1")

@@ -9,6 +9,8 @@ from app.core.ratelimit import rate_limit
 from app.api.deps import ROLE_RANK, AuthContext, get_auth_context, log_activity
 from app.db.models import EmailDraft, Lead
 from app.db.session import get_db
+from app.api.v1.email_templates import get_template, render_for_lead
+from app.schemas.template import FromTemplate
 from app.schemas.email import ApprovalOut, DraftCreate, DraftList, DraftOut, DraftUpdate, EmailMeta
 from app.services.approvals import ApprovalError, request_email_approval
 from app.services.email_drafts import PURPOSES, TONES, create_draft
@@ -61,6 +63,28 @@ def create(
     except LLMError as e:
         db.rollback()
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from None
+    db.commit()
+    db.refresh(draft)
+    return _out(db, draft)
+
+
+@router.post("/drafts/from-template", response_model=DraftOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit("draft", 20))])
+def create_from_template(body: FromTemplate, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> DraftOut:
+    """A draft from a saved template, filled in with the lead's details. No AI is involved, and nothing is sent."""
+    t = get_template(db, ctx, body.template_id)
+    if t.kind != "email":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That template is for WhatsApp, not email.")
+    lead = db.scalar(select(Lead).where(Lead.id == body.lead_id, Lead.organization_id == ctx.organization_id))
+    if lead is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
+    r = render_for_lead(db, ctx, t, lead)
+    draft = EmailDraft(
+        id=uuid.uuid4(), organization_id=ctx.organization_id, lead_id=lead.id, created_by=ctx.user.id, to_email=lead.email,
+        subject=r.subject, body=r.body, ai_generated=False,
+    )
+    db.add(draft)
+    db.flush()
+    log_activity(db, ctx, entity_type="email_draft", entity_id=draft.id, action="email.drafted", details={"lead_id": str(lead.id), "via": "template"})
     db.commit()
     db.refresh(draft)
     return _out(db, draft)
