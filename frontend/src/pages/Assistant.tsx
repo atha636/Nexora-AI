@@ -9,6 +9,7 @@ import MessageActions, { followUps, usedWriteTool } from '../components/assistan
 import { useTypewriter } from '../hooks/useTypewriter'
 import { ConfirmDialog } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
+import VoiceButton from '../components/ui/VoiceButton'
 import { agentApi, errorMessage } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { ChatMessage, ConversationDetail, ConversationSummary } from '../lib/types'
@@ -138,6 +139,8 @@ export default function Assistant() {
   const queryClient = useQueryClient()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
+  const draftRef = useRef('')
+  draftRef.current = draft
   const [pendingText, setPendingText] = useState<string | null>(null)
   const [freshId, setFreshId] = useState<string | null>(null) // the answer that just arrived
   const [failure, setFailure] = useState<{ text: string; message: string } | null>(null)
@@ -382,6 +385,7 @@ export default function Assistant() {
               placeholder="Ask about your business…"
               className="max-h-32 min-h-[2.25rem] flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-slate-100 outline-none placeholder:text-slate-500"
             />
+            <VoiceButton getText={() => draftRef.current} setText={setDraft} disabled={busy} />
             <button
               type="submit"
               aria-label="Send message"

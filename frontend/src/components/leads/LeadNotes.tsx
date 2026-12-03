@@ -9,6 +9,7 @@ import { useToast } from '../ui/Toast'
 import { authApi, errorMessage, notesApi } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { timeAgo } from '../../lib/format'
+import VoiceButton from '../ui/VoiceButton'
 import { activeMention, insertMention, matchPeople, mentionIds, splitBody } from '../../lib/mentions'
 import type { LeadNote } from '../../lib/types'
 
@@ -27,6 +28,8 @@ function NoteBox({
   autoFocus?: boolean
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const valueRef = useRef(value)
+  valueRef.current = value
   const listId = useId()
   const [caret, setCaret] = useState(0)
   const [index, setIndex] = useState(0)
@@ -90,6 +93,9 @@ function NoteBox({
           }
         }}
       />
+      <div className="mt-1 flex justify-end">
+        <VoiceButton getText={() => valueRef.current} setText={(v) => onChange(v.slice(0, 2000))} />
+      </div>
       {options.length > 0 && (
         <ul id={listId} role="listbox" aria-label="Teammates" className="absolute z-20 mt-1 w-64 max-w-full overflow-hidden rounded-lg border border-line bg-navy-900 shadow-xl">
           {options.map((p, i) => (

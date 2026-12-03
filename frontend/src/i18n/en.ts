@@ -167,6 +167,15 @@ export const en = {
   'rep.source': 'Source',
   'rep.byCity': 'Leads by city',
   'rep.noCities': 'No cities recorded yet.',
+  'voice.start': 'Speak in {lang}',
+  'voice.stop': 'Stop listening',
+  'voice.listening': 'Listening',
+  'voice.switchTo': 'Switch voice language to {lang}',
+  'voice.unsupported': 'Voice input is not supported in this browser. Try Chrome or Edge.',
+  'voice.denied': 'Microphone access is blocked. Allow it in your browser settings.',
+  'voice.noSpeech': 'No speech heard. Check your microphone.',
+  'voice.network': 'Voice needs an internet connection.',
+  'voice.failed': 'Voice input failed. Please try again.',
 } as const
 
 export type Key = keyof typeof en
