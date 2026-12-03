@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { PriorityBadge, StatusBadge } from '../components/leads/Badges'
 import GenerateEmailModal from '../components/emails/GenerateEmailModal'
+import ContactButtons from '../components/leads/ContactButtons'
 import LeadForm from '../components/leads/LeadForm'
 import LeadChat from '../components/leads/LeadChat'
 import LeadNotes from '../components/leads/LeadNotes'
@@ -145,6 +146,10 @@ export default function LeadDetail() {
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="space-y-4 lg:col-span-3">
+        <Card className="p-5">
+          <h2 className="mb-3 text-sm font-semibold text-slate-200">Reach out</h2>
+          <ContactButtons lead={l} />
+        </Card>
         <Card className="p-5">
           <h2 className="mb-4 text-sm font-semibold text-slate-200">Details</h2>
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">

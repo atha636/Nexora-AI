@@ -1,6 +1,10 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  MessageTemplate,
+  RenderedTemplate,
+  TemplateInput,
+  TemplateMeta,
   Goal,
   GoalMetric,
   Forecast,
@@ -232,6 +236,19 @@ export const viewsApi = {
 }
 
 // ---------- dashboard & analytics ----------
+export const templatesApi = {
+  meta: async () => (await api.get<TemplateMeta>('/email-templates/meta')).data,
+  list: async () => (await api.get<MessageTemplate[]>('/email-templates')).data,
+  create: async (body: TemplateInput) => (await api.post<MessageTemplate>('/email-templates', body)).data,
+  update: async (id: string, body: TemplateInput) => (await api.put<MessageTemplate>(`/email-templates/${id}`, body)).data,
+  remove: async (id: string) => api.delete(`/email-templates/${id}`),
+  render: async (id: string, leadId: string) => (await api.post<RenderedTemplate>(`/email-templates/${id}/render`, { lead_id: leadId })).data,
+}
+
+export const contactApi = {
+  log: async (leadId: string, channel: 'call' | 'whatsapp' | 'email') => api.post(`/leads/${leadId}/contact`, { channel }),
+}
+
 export const goalsApi = {
   list: async (month?: string) => (await api.get<Goal[]>('/goals', { params: month ? { month } : {} })).data,
   create: async (body: { month: string; metric: GoalMetric; target: number; salesperson_id: string | null }) =>
@@ -307,6 +324,8 @@ export const emailsApi = {
     (await api.patch<EmailDraft>(`/emails/drafts/${id}`, input)).data,
   remove: async (id: string) => api.delete(`/emails/drafts/${id}`),
   requestApproval: async (id: string) => (await api.post<ApprovalItem>(`/emails/drafts/${id}/request-approval`)).data,
+  fromTemplate: async (leadId: string, templateId: string) =>
+    (await api.post<EmailDraft>('/emails/drafts/from-template', { lead_id: leadId, template_id: templateId })).data,
 }
 
 // ---------- approvals ----------

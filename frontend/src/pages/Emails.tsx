@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Mail } from 'lucide-react'
+import { FileText, Mail } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import DraftEditor from '../components/emails/DraftEditor'
+import TemplateManager from '../components/emails/TemplateManager'
+import { Button } from '../components/ui/Button'
 import StatusPill from '../components/emails/StatusPill'
 import { Card, Skeleton } from '../components/ui/Card'
 import { emailsApi, errorMessage } from '../lib/api'
@@ -19,6 +21,7 @@ const FILTERS = [
 
 export default function Emails() {
   const [filter, setFilter] = useState('')
+  const [templatesOpen, setTemplatesOpen] = useState(false)
   const [params, setParams] = useSearchParams()
   const [openId, setOpenId] = useState<string | null>(params.get('open'))
   const drafts = useQuery({ queryKey: ['emails', 'list', filter], queryFn: () => emailsApi.list(filter || undefined) })
@@ -38,6 +41,7 @@ export default function Emails() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Emails</h1>
         <p className="mt-1 text-sm text-slate-400">
@@ -45,6 +49,11 @@ export default function Emails() {
           {meta.data?.simulated && ' Sending is simulated in this environment.'} Create a draft from a lead's page or ask the AI Assistant.
         </p>
       </div>
+        <Button variant="outline" onClick={() => setTemplatesOpen(true)}>
+          <FileText className="size-4" aria-hidden /> Templates
+        </Button>
+      </div>
+      <TemplateManager open={templatesOpen} onClose={() => setTemplatesOpen(false)} />
 
       <div role="tablist" aria-label="Filter drafts" className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (

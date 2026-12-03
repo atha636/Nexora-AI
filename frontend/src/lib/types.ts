@@ -731,3 +731,35 @@ export interface Goal {
   days_left: number | null
   can_edit: boolean
 }
+
+// ---- Message templates ----
+export type TemplateKind = 'email' | 'whatsapp'
+export interface MessageTemplate {
+  id: string
+  name: string
+  kind: TemplateKind
+  subject: string
+  body: string
+  created_by: string | null
+  author_name: string | null
+  can_edit: boolean
+  created_at: string
+  updated_at: string
+}
+export interface TemplateInput {
+  name: string
+  kind: TemplateKind
+  subject: string
+  body: string
+}
+export interface TemplateMeta {
+  placeholders: Record<string, string>
+  whatsapp_max: number
+}
+export interface RenderedTemplate {
+  subject: string
+  body: string
+  to_email: string | null
+  phone: string | null
+  missing: string[]
+}
