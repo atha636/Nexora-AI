@@ -1,6 +1,9 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  AnswerFeedbackItem,
+  FeedbackRating,
+  QualityOverview,
   MessageTemplate,
   RenderedTemplate,
   TemplateInput,
@@ -354,6 +357,14 @@ export const workflowsApi = {
 }
 
 // ---------- observability (managers and above) ----------
+export const qualityApi = {
+  overview: async (days = 30) => (await api.get<QualityOverview>('/ai-quality/overview', { params: { days } })).data,
+  feedback: async (conversationId: string) => (await api.get<AnswerFeedbackItem[]>(`/agent/conversations/${conversationId}/feedback`)).data,
+  rate: async (messageId: string, rating: FeedbackRating, reason?: string) =>
+    (await api.put<AnswerFeedbackItem>(`/agent/messages/${messageId}/feedback`, { rating, reason: reason ?? null })).data,
+  clear: async (messageId: string) => api.delete(`/agent/messages/${messageId}/feedback`),
+}
+
 export const observabilityApi = {
   stats: async (days = 7) => (await api.get<ObservabilityStats>('/observability/stats', { params: { days } })).data,
   runs: async (status?: string) =>

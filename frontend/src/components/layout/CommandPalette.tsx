@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  Activity, BarChart3, FileBarChart, BookOpen, CheckSquare, FileText, GitBranch, LayoutDashboard, LogOut, Mail,
+  Activity, ThumbsUp, BarChart3, FileBarChart, BookOpen, CheckSquare, FileText, GitBranch, LayoutDashboard, LogOut, Mail,
   ListChecks, MessageSquare, Target, Moon, Plus, Sparkles, Search, Settings, Sun, User, Users, type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -33,6 +33,7 @@ const PAGES: { to: string; label: string; icon: LucideIcon; minRole?: Role; keyw
   { to: '/workflows', label: 'Workflows', icon: GitBranch, keywords: 'automation' },
   { to: '/emails', label: 'Emails', icon: Mail, keywords: 'drafts' },
   { to: '/approvals', label: 'Approvals', icon: CheckSquare, keywords: 'pending review' },
+  { to: '/ai-quality', label: 'AI quality', icon: ThumbsUp, minRole: 'manager', keywords: 'feedback rating thumbs reliability success' },
   { to: '/observability', label: 'Observability', icon: Activity, minRole: 'manager', keywords: 'logs traces runs' },
   { to: '/settings', label: 'Settings', icon: Settings, keywords: 'profile team password organization' },
 ]

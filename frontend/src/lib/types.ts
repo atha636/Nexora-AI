@@ -763,3 +763,27 @@ export interface RenderedTemplate {
   phone: string | null
   missing: string[]
 }
+
+export type FeedbackRating = 'up' | 'down'
+export interface AnswerFeedbackItem {
+  message_id: string
+  rating: FeedbackRating
+  reason: string | null
+}
+export interface QualityOverview {
+  days: number
+  runs: number
+  success_rate: number | null
+  p50_ms: number | null
+  p95_ms: number | null
+  avg_tool_calls: number | null
+  avg_tokens: number | null
+  up: number
+  down: number
+  satisfaction: number | null
+  feedback_coverage: number | null
+  daily: { day: string; runs: number; failed: number; up: number; down: number }[]
+  tools: { tool: string; calls: number; errors: number; blocked: number; reliability: number; avg_ms: number }[]
+  failure_reasons: { reason: string; count: number }[]
+  needs_attention: { feedback_id: string; trace_id: string | null; user_name: string | null; reason: string | null; created_at: string }[]
+}

@@ -19,6 +19,7 @@ export const en = {
   'nav.workflows': 'Workflows',
   'nav.emails': 'Emails',
   'nav.approvals': 'Approvals',
+  'nav.aiQuality': 'AI quality',
   'nav.observability': 'Observability',
   'nav.settings': 'Settings',
   'shell.main': 'Main',

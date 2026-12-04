@@ -15,6 +15,7 @@ import {
   LogOut,
   Mail,
   Activity,
+  ThumbsUp,
   Menu,
   Settings,
   Users,
@@ -43,6 +44,7 @@ const nav = [
   { to: '/workflows', label: 'nav.workflows' as const, icon: GitBranch },
   { to: '/emails', label: 'nav.emails' as const, icon: Mail },
   { to: '/approvals', label: 'nav.approvals' as const, icon: CheckSquare },
+  { to: '/ai-quality', label: 'nav.aiQuality' as const, icon: ThumbsUp, minRole: 'manager' as const },
   { to: '/observability', label: 'nav.observability' as const, icon: Activity, minRole: 'manager' as const },
   { to: '/settings', label: 'nav.settings' as const, icon: Settings },
 ]

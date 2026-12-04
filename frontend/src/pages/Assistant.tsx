@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { ActivityBlock, ResultBlocks } from '../components/assistant/Blocks'
 import ConversationSidebar from '../components/assistant/ConversationSidebar'
 import Markdown from '../components/assistant/Markdown'
+import AnswerRating from '../components/assistant/AnswerRating'
 import MessageActions, { followUps, usedWriteTool } from '../components/assistant/MessageActions'
 import { useTypewriter } from '../hooks/useTypewriter'
 import { ConfirmDialog } from '../components/ui/Modal'
@@ -60,6 +61,7 @@ function AssistantAvatar() {
 
 function AssistantMessage({
   message,
+  conversationId,
   animate,
   isLast,
   idle,
@@ -68,6 +70,7 @@ function AssistantMessage({
   onToast,
 }: {
   message: ChatMessage
+  conversationId: string | null
   /** True only for the answer that has just arrived. */
   animate: boolean
   isLast: boolean
@@ -92,15 +95,18 @@ function AssistantMessage({
         {done && (
           <div className={animate ? 'nx-pop space-y-3' : 'space-y-3'}>
             <ResultBlocks blocks={message.blocks} messageId={message.id} />
-            {isLast && (
-              <MessageActions
-                text={message.content}
-                canRegenerate={idle && !writes && !!prompt}
-                regenerateNote={writes ? 'This answer changed data, so it is not re-run.' : undefined}
-                onRegenerate={() => prompt && onSend(prompt)}
-                onToast={onToast}
-              />
-            )}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {conversationId && <AnswerRating conversationId={conversationId} messageId={message.id} onToast={onToast} />}
+              {isLast && (
+                <MessageActions
+                  text={message.content}
+                  canRegenerate={idle && !writes && !!prompt}
+                  regenerateNote={writes ? 'This answer changed data, so it is not re-run.' : undefined}
+                  onRegenerate={() => prompt && onSend(prompt)}
+                  onToast={onToast}
+                />
+              )}
+            </div>
             {suggestions.length > 0 && (
               <div className="flex flex-wrap gap-2" aria-label="Suggested follow-ups">
                 {suggestions.map((q) => (
@@ -331,6 +337,7 @@ export default function Assistant() {
               <AssistantMessage
                 key={m.id}
                 message={m}
+                conversationId={activeId}
                 animate={m.id === freshId}
                 isLast={i === messages.length - 1}
                 idle={!busy && failure === null}

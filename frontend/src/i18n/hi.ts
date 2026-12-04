@@ -19,6 +19,7 @@ export const hi: Record<Key, string> = {
   'nav.workflows': 'वर्कफ़्लो',
   'nav.emails': 'ईमेल',
   'nav.approvals': 'अनुमोदन',
+  'nav.aiQuality': 'AI गुणवत्ता',
   'nav.observability': 'ऑब्ज़र्वेबिलिटी',
   'nav.settings': 'सेटिंग्स',
   'shell.main': 'मुख्य',
