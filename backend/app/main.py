@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import account, agent, lead_import, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, leads, notifications, observability, sales, tasks, reports, team, views, workflows
+from app.api.v1 import account, agent, ai_quality, lead_import, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, leads, notifications, observability, sales, tasks, reports, team, views, workflows
 from app.core.config import get_settings
 from app.core.logging_safety import install_redaction
 from app.db.session import get_session_factory
@@ -87,7 +87,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -109,6 +109,7 @@ for r in (
     emails.router,
     approvals.router,
     workflows.router,
+    ai_quality.router,
     observability.router,
     notifications.router,
     tasks.router,

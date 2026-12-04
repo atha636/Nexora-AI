@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.agent.service import AgentFailure, ConversationNotFound, get_conversation, run_chat
 from app.core.ratelimit import rate_limit
 from app.api.deps import ROLE_RANK, AuthContext, get_auth_context
-from app.db.models import AgentRun, Conversation, Message, ToolExecution
+from app.db.models import AgentRun, AnswerFeedback, Conversation, Message, ToolExecution
 from app.db.session import get_db
 from app.schemas.agent import (
     ChatRequest,
@@ -105,6 +105,11 @@ def delete_conversation(
         convo = get_conversation(db, ctx, conversation_id)
     except ConversationNotFound:
         raise _not_found() from None
+    # Keep the thumbs (they feed the quality numbers) but let go of the message; SQLite has no SET NULL either.
+    ids = select(Message.id).where(Message.conversation_id == convo.id)
+    for fb in db.scalars(select(AnswerFeedback).where(AnswerFeedback.message_id.in_(ids))):
+        fb.message_id = None
+    db.flush()
     db.execute(delete(Message).where(Message.conversation_id == convo.id))  # explicit: SQLite has no cascades
     for run in db.scalars(select(AgentRun).where(AgentRun.conversation_id == convo.id)):
         run.conversation_id = None
