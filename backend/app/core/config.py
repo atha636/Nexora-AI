@@ -41,6 +41,17 @@ class Settings(BaseSettings):
     max_chunks_per_document: int = 2000
     max_documents_per_org: int = 50  # keeps a free-tier database from filling up
 
+    # ---- OCR for scanned PDFs (optional: needs the tesseract and pdftoppm programs installed) ----
+    ocr_enabled: bool = True
+    ocr_max_pages: int = 30  # scanned pages read per document; OCR is slow on a free-tier CPU
+    ocr_dpi: int = 200
+    ocr_page_timeout_seconds: int = 60
+    ocr_total_timeout_seconds: int = 240
+
+    # ---- Adding a document from a web address ----
+    url_fetch_timeout_seconds: int = 15
+    url_fetch_max_redirects: int = 3
+
     # ---- Lead import ----
     max_import_bytes: int = 2 * 1024 * 1024  # 2 MB per CSV/Excel file
     max_import_rows: int = 1000  # leads per import; split bigger files

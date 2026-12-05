@@ -17,3 +17,4 @@ numpy>=1.26
 fastembed>=0.4
 langgraph>=1.0
 openpyxl>=3.1
+lxml>=5.0

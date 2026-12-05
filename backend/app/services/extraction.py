@@ -15,6 +15,7 @@ import zipfile
 from dataclasses import dataclass
 
 from app.core.config import get_settings
+from app.services import ocr
 
 ALLOWED_EXTENSIONS = {".pdf": "pdf", ".docx": "docx", ".txt": "txt"}
 
@@ -102,10 +103,36 @@ def clean_text(text: str) -> str:
 
 
 # ---------- extraction ----------
+@dataclass
+class Extraction:
+    pages: list[Page]
+    ocr_pages: int = 0  # pages read with OCR because they had no text layer
+    ocr_skipped: int = 0  # scanned pages beyond the OCR limit that were left out
+
+
 def extract_pages(kind: str, data: bytes) -> list[Page]:
+    return extract_document(kind, data).pages
+
+
+def extract_document(kind: str, data: bytes) -> Extraction:
     settings = get_settings()
+    ocr_done = ocr_skipped = 0
+    blank_pdf = False
     if kind == "pdf":
         pages = _extract_pdf(data, settings.max_pdf_pages)
+        blank = [p.number for p in pages if p.number is not None and not ocr.has_real_text(p.text)]
+        if blank and ocr.available():
+            todo, ocr_skipped = blank[: settings.ocr_max_pages], max(0, len(blank) - settings.ocr_max_pages)
+            try:
+                found = ocr.ocr_pages(data, todo)
+            except ocr.OcrError as e:
+                raise ExtractionError(str(e)) from None
+            by_number = {p.number: p for p in pages}
+            for n, text in found.items():
+                if ocr.has_real_text(text):
+                    by_number[n].text = text
+                    ocr_done += 1
+        blank_pdf = bool(blank)
     elif kind == "docx":
         pages = _extract_docx(data)
     elif kind == "txt":
@@ -116,13 +143,14 @@ def extract_pages(kind: str, data: bytes) -> list[Page]:
     cleaned = [Page(p.number, clean_text(p.text)) for p in pages]
     cleaned = [p for p in cleaned if p.text]
     if not cleaned:
-        raise ExtractionError(
-            "No readable text was found in this file. Scanned or image-only documents "
-            "need OCR, which isn't supported yet."
-        )
+        if kind == "pdf" and blank_pdf and ocr.available():
+            raise ExtractionError("This looks like a scan, but no text could be read from it. Try a clearer, upright scan.")
+        if kind == "pdf" and blank_pdf:
+            raise ExtractionError("This looks like a scanned document, and reading scans (OCR) is not set up on this server.")
+        raise ExtractionError("No readable text was found in this file.")
     if sum(len(p.text) for p in cleaned) > settings.max_extracted_chars:
         raise ExtractionError("This document contains too much text to index.")
-    return cleaned
+    return Extraction(cleaned, ocr_done, ocr_skipped)
 
 
 def _extract_pdf(data: bytes, max_pages: int) -> list[Page]:

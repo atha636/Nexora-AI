@@ -195,6 +195,8 @@ class Document(Base):
     error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
     page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    ocr_pages: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # pages read from a scan
+    source_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)  # set when added from a web address
     # `deferred` = not loaded unless asked for, so listing documents never drags megabytes of bytes.
     content: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

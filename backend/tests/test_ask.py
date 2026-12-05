@@ -279,3 +279,26 @@ def test_unconfigured_client_raises_a_clear_error(monkeypatch):
     with pytest.raises(LLMNotConfigured):
         get_llm().complete("s", "u", max_tokens=5)
     get_settings.cache_clear()
+
+
+def test_asking_one_document_uses_only_that_document(client, llm):
+    """"Chat with this document": the other document's text never reaches the model, even when it matches better."""
+    h = signup(client)
+    refunds = upload_ok(client, h, "refunds.txt", REFUND.encode())
+    shipping = upload_ok(client, h, "shipping.txt", SHIPPING.encode())
+
+    scoped = ask(client, h, "How long do I have to return a product for a refund?", document_id=shipping["id"]).json()
+    assert {c["document_id"] for c in scoped["citations"]} <= {shipping["id"]}
+    for _, user in llm.calls:
+        assert "thirty days" not in user  # the refund text was never sent
+
+    both = ask(client, h, "How long do I have to return a product for a refund?").json()
+    assert refunds["id"] in {c["document_id"] for c in both["citations"]}  # unscoped, the refund document is used
+
+
+def test_asking_a_document_that_is_not_ready_finds_nothing(client, llm):
+    h = signup(client)
+    doc = upload_ok(client, h, "empty.txt", b"   ")  # fails to index
+    assert doc["status"] == "failed"
+    body = ask(client, h, document_id=doc["id"]).json()
+    assert body["found"] is False and body["citations"] == []

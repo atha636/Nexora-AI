@@ -16,8 +16,14 @@ class DocumentOut(BaseModel):
     error_message: str | None
     page_count: int | None
     chunk_count: int
+    ocr_pages: int = 0
+    source_url: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class FromUrlRequest(BaseModel):
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=2048)]
 
 
 class SearchRequest(BaseModel):

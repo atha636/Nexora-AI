@@ -18,7 +18,7 @@ from app.services import notify as notifications
 from app.db.models import ActivityLog, Document, DocumentChunk
 from app.services.chunking import chunk_pages
 from app.services.embeddings import Embedder
-from app.services.extraction import ExtractionError, extract_pages
+from app.services.extraction import ExtractionError, extract_document
 
 log = logging.getLogger(__name__)
 
@@ -62,7 +62,8 @@ def process_document(session_factory, embedder: Embedder, document_id: uuid.UUID
         db.commit()
 
         try:
-            pages = extract_pages(doc.file_type, doc.content)
+            extraction = extract_document(doc.file_type, doc.content)
+            pages = extraction.pages
             chunks = chunk_pages(pages, settings.chunk_tokens, settings.chunk_overlap_tokens)
             if not chunks:
                 raise ExtractionError("No readable text was found in this file.")
@@ -86,9 +87,10 @@ def process_document(session_factory, embedder: Embedder, document_id: uuid.UUID
             )
             doc.status = "ready"
             doc.chunk_count = len(chunks)
+            doc.ocr_pages = extraction.ocr_pages
             doc.page_count = sum(1 for p in pages if p.number is not None) or None
             doc.error_message = None
-            _log(db, doc, "document.indexed", {"chunks": len(chunks)})
+            _log(db, doc, "document.indexed", {"chunks": len(chunks), "ocr_pages": extraction.ocr_pages, "ocr_skipped": extraction.ocr_skipped})
             notifications.document_finished(db, doc)
             db.commit()
         except ExtractionError as e:

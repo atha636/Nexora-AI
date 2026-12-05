@@ -204,7 +204,7 @@ def test_unreadable_files_end_up_failed_with_a_clear_reason(client):
     h = signup(client)
     cases = {
         "garbage.pdf": (b"%PDF-1.4 total garbage", "could not be read"),
-        "scanned.pdf": (make_pdf(["", ""]), "No readable text"),
+        "scanned.pdf": (make_pdf(["", ""]), "looks like a scan"),
         "locked.pdf": (make_encrypted_pdf(), "Password-protected"),
         "blank.txt": (b"   \n\n  ", "No readable text"),
     }

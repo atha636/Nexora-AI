@@ -123,7 +123,7 @@ def test_pdf_with_parentheses_and_backslashes():
 
 
 def test_scanned_pdf_gives_a_helpful_error():
-    with pytest.raises(ExtractionError, match="No readable text"):
+    with pytest.raises(ExtractionError, match="looks like a scan"):
         extract_pages("pdf", make_pdf(["", ""]))
 
 
