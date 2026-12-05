@@ -5,6 +5,8 @@ import {
   Clock,
   FileText,
   Loader2,
+  MessageSquare,
+  ScanText,
   RefreshCw,
   Search,
   Trash2,
@@ -12,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useRef, useState, type DragEvent, type FormEvent } from 'react'
+import AddFromUrl from '../components/knowledge/AddFromUrl'
 import AskPanel from '../components/knowledge/AskPanel'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
@@ -21,6 +24,7 @@ import { useToast } from '../components/ui/Toast'
 import { documentsApi, errorMessage } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatBytes, formatDate } from '../lib/format'
+import { hostOf, safeHref } from '../lib/webaddress'
 import {
   ALLOWED_EXTENSIONS,
   MAX_UPLOAD_BYTES,
@@ -63,6 +67,7 @@ export default function Knowledge() {
   const [uploading, setUploading] = useState(false)
   const [deleting, setDeleting] = useState<DocumentItem | null>(null)
   const [query, setQuery] = useState('')
+  const [chatDoc, setChatDoc] = useState<DocumentItem | null>(null)
 
   const docs = useQuery({
     queryKey: ['documents'],
@@ -81,6 +86,7 @@ export default function Knowledge() {
     mutationFn: (id: string) => documentsApi.remove(id),
     onSuccess: () => {
       toast.success('Document deleted')
+      setChatDoc((c) => (c && c.id === deleting?.id ? null : c))
       setDeleting(null)
       refresh()
     },
@@ -179,6 +185,8 @@ export default function Knowledge() {
         <span className="text-xs text-slate-500">PDF, DOCX or TXT · up to {MAX_UPLOAD_BYTES / (1024 * 1024)} MB each</span>
       </label>
 
+      {can('manager') && <AddFromUrl />}
+
       <Card className="overflow-hidden">
         <div className="border-b border-line px-5 py-3 text-sm font-semibold text-slate-200">Documents</div>
         {docs.isError ? (
@@ -212,7 +220,7 @@ export default function Knowledge() {
                   <th className="hidden px-3 py-3 font-medium md:table-cell">Status</th>
                   <th className="hidden px-3 py-3 text-right font-medium md:table-cell">Chunks</th>
                   <th className="hidden px-3 py-3 font-medium md:table-cell">Uploaded</th>
-                  {can('manager') && <th className="px-3 py-3" />}
+                  <th className="px-3 py-3"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -229,6 +237,20 @@ export default function Knowledge() {
                               {d.file_type}
                               {d.page_count ? ` · ${d.page_count} page${d.page_count === 1 ? '' : 's'}` : ''}
                             </p>
+                            {(d.ocr_pages > 0 || d.source_url) && (
+                              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                                {d.ocr_pages > 0 && (
+                                  <span className="inline-flex items-center gap-1" title="These pages were scanned images; the text was read with OCR and may contain mistakes.">
+                                    <ScanText className="h-3.5 w-3.5" aria-hidden /> Scanned · {d.ocr_pages} page{d.ocr_pages === 1 ? '' : 's'} read
+                                  </span>
+                                )}
+                                {safeHref(d.source_url) && (
+                                  <a href={safeHref(d.source_url)!} target="_blank" rel="noopener noreferrer" className="text-electric hover:underline">
+                                    From {hostOf(d.source_url)}
+                                  </a>
+                                )}
+                              </p>
+                            )}
                             {/* On phones the Status column is hidden, so show it here instead. */}
                             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 md:hidden">
                               <StatusBadge status={d.status} />
@@ -247,27 +269,41 @@ export default function Knowledge() {
                       </td>
                       <td className="hidden px-3 py-3 text-right tabular-nums text-slate-300 md:table-cell">{d.status === 'ready' ? d.chunk_count : '—'}</td>
                       <td className="hidden px-3 py-3 text-slate-300 md:table-cell">{formatDate(d.created_at)}</td>
-                      {can('manager') && (
-                        <td className="px-3 py-3 text-right whitespace-nowrap">
-                          <button
-                            aria-label={`Re-index ${d.filename}`}
-                            title="Re-index"
-                            disabled={busy || reindex.isPending}
-                            onClick={() => reindex.mutate(d.id)}
-                            className="rounded p-1.5 text-slate-400 hover:bg-navy-700 hover:text-electric disabled:opacity-40"
-                          >
-                            <RefreshCw className="h-4 w-4" />
-                          </button>
-                          <button
-                            aria-label={`Delete ${d.filename}`}
-                            title="Delete"
-                            onClick={() => setDeleting(d)}
-                            className="rounded p-1.5 text-slate-400 hover:bg-navy-700 hover:text-red-400"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </td>
-                      )}
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <button
+                          aria-label={`Chat with ${d.filename}`}
+                          title="Chat with this document"
+                          disabled={d.status !== 'ready'}
+                          onClick={() => {
+                            setChatDoc(d)
+                            requestAnimationFrame(() => document.getElementById('ask-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+                          }}
+                          className="rounded p-1.5 text-slate-400 hover:bg-navy-700 hover:text-brand disabled:opacity-40"
+                        >
+                          <MessageSquare className="h-4 w-4" />
+                        </button>
+                        {can('manager') && (
+                          <>
+                            <button
+                              aria-label={`Re-index ${d.filename}`}
+                              title="Re-index"
+                              disabled={busy || reindex.isPending}
+                              onClick={() => reindex.mutate(d.id)}
+                              className="rounded p-1.5 text-slate-400 hover:bg-navy-700 hover:text-electric disabled:opacity-40"
+                            >
+                              <RefreshCw className="h-4 w-4" />
+                            </button>
+                            <button
+                              aria-label={`Delete ${d.filename}`}
+                              title="Delete"
+                              onClick={() => setDeleting(d)}
+                              className="rounded p-1.5 text-slate-400 hover:bg-navy-700 hover:text-red-400"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+                      </td>
                     </tr>
                   )
                 })}
@@ -277,7 +313,7 @@ export default function Knowledge() {
         )}
       </Card>
 
-      <AskPanel disabled={readyCount === 0} />
+      <AskPanel disabled={readyCount === 0} scope={chatDoc} onClearScope={() => setChatDoc(null)} />
 
       <Card className="p-5">
         <h2 className="text-sm font-semibold text-slate-200">Test search</h2>

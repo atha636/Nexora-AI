@@ -290,7 +290,9 @@ export const documentsApi = {
   reindex: async (id: string) => (await api.post<DocumentItem>(`/documents/${id}/reindex`)).data,
   search: async (query: string, topK = 5) =>
     (await api.post<{ query: string; hits: SearchHit[] }>('/documents/search', { query, top_k: topK })).data,
-  ask: async (question: string) => (await api.post<AskResponse>('/documents/ask', { question })).data,
+  fromUrl: async (url: string) => (await api.post<DocumentItem>('/documents/from-url', { url })).data,
+  ask: async (question: string, documentId?: string) =>
+    (await api.post<AskResponse>('/documents/ask', { question, document_id: documentId ?? null })).data,
 }
 
 // ---------- AI assistant ----------

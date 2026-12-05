@@ -184,6 +184,8 @@ export interface DocumentItem {
   error_message: string | null
   page_count: number | null
   chunk_count: number
+  ocr_pages: number
+  source_url: string | null
   created_at: string
   updated_at: string
 }
