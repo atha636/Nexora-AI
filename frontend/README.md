@@ -440,8 +440,6 @@ Planned next:
 
 ## 16. Screenshots
 
-Add your own screenshots to `docs/screenshots/` and link them here before publishing:
-
 ```markdown
 ![Dashboard](docs/screenshots/dashboard.png)
 ![AI assistant](docs/screenshots/assistant.png)
