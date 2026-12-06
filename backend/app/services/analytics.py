@@ -216,6 +216,10 @@ def sales_performance(db: Session, org_id: uuid.UUID, months: int) -> list[Sales
 _SUMMARIES = {
     "organization.created": "Workspace created",
     "lead.created": "Lead created",
+    "lead_form.created": "Lead form created",
+    "lead_form.updated": "Lead form updated",
+    "lead_form.rotated": "Lead form link changed",
+    "lead_form.deleted": "Lead form deleted",
     "lead.updated": "Lead updated",
     "lead.contacted": "Lead contacted",
     "template.created": "Message template created",

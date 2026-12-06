@@ -117,6 +117,9 @@ class Lead(Base):
     last_contacted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    form_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("lead_forms.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -582,5 +585,31 @@ class AnswerFeedback(Base):
     run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True)
     rating: Mapped[str] = mapped_column(String(4))
     reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class LeadForm(Base):
+    """A public web form that anyone on the internet can fill in; each submission becomes a lead.
+    The slug is long and random (it is the only thing in the public link), and can be rotated."""
+
+    __tablename__ = "lead_forms"
+    __table_args__ = (Index("ix_lead_forms_org", "organization_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    slug: Mapped[str] = mapped_column(String(64), unique=True)
+    title: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    success_message: Mapped[str] = mapped_column(String(300), default="Thanks! We'll be in touch soon.")
+    ask_phone: Mapped[bool] = mapped_column(default=True)
+    ask_company: Mapped[bool] = mapped_column(default=False)
+    ask_city: Mapped[bool] = mapped_column(default=False)
+    ask_message: Mapped[bool] = mapped_column(default=True)
+    default_priority: Mapped[str] = mapped_column(String(10), default="medium")
+    assigned_to: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    is_active: Mapped[bool] = mapped_column(default=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

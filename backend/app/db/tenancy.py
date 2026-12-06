@@ -32,3 +32,10 @@ def _set_tenant_on_begin(session: Session, transaction, connection) -> None:
     org = session.info.get(_KEY)
     if org and connection.dialect.name == "postgresql":
         connection.execute(text("SELECT set_config('app.current_org', :org, true)"), {"org": org})
+
+
+def bind_public_slug(db: Session, slug: str) -> None:
+    """Lets an anonymous visitor read exactly one active public form (RLS policy `public_lookup`).
+    Transaction-local: once the form is found we switch to bind_tenant with ITS organization."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT set_config('app.public_slug', :slug, true)"), {"slug": slug})

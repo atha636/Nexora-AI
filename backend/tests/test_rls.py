@@ -149,3 +149,55 @@ def test_whole_api_works_as_restricted_role_and_stays_isolated(engines):
             assert c.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "newpassword12"}).status_code == 200
     finally:
         app.dependency_overrides.clear()
+
+
+# ---------------------------------------------------------------- public lead forms
+def _form_sql():
+    return text(
+        "INSERT INTO lead_forms (id, organization_id, name, slug, title, success_message, ask_phone, ask_company, ask_city, ask_message, default_priority, is_active, created_at, updated_at) "
+        "VALUES (:id, :org, 'F', :slug, 'T', 'ok', true, false, false, true, 'medium', :active, now(), now())"
+    )
+
+
+def test_lead_forms_are_tenant_isolated_and_public_lookup_is_narrow(engines):
+    admin, app_engine = engines
+    org_a, org_b = uuid.uuid4(), uuid.uuid4()
+    slug_a, slug_b, slug_off = "a" * 32, "b" * 32, "c" * 32
+    with admin.connect() as c:
+        for org in (org_a, org_b):
+            c.execute(text("INSERT INTO organizations (id, name, created_at) VALUES (:id, 'O', now())"), {"id": org})
+        for org, slug, active in ((org_a, slug_a, True), (org_b, slug_b, True), (org_a, slug_off, False)):
+            c.execute(_form_sql(), {"id": uuid.uuid4(), "org": org, "slug": slug, "active": active})
+    Session = sessionmaker(bind=app_engine)
+
+    # No tenant and no slug: nothing is visible.
+    with Session() as db:
+        assert db.execute(text("SELECT count(*) FROM lead_forms")).scalar() == 0
+
+    # A tenant sees only its own forms.
+    with Session() as db:
+        bind_tenant(db, org_a)
+        assert sorted(r[0] for r in db.execute(text("SELECT slug FROM lead_forms"))) == sorted([slug_a, slug_off])
+
+    # A visitor with an exact slug sees exactly that one ACTIVE form, nothing else.
+    with Session() as db:
+        db.execute(text("SELECT set_config('app.public_slug', :s, true)"), {"s": slug_b})
+        assert [r[0] for r in db.execute(text("SELECT slug FROM lead_forms"))] == [slug_b]
+    with Session() as db:
+        db.execute(text("SELECT set_config('app.public_slug', :s, true)"), {"s": slug_off})
+        assert db.execute(text("SELECT count(*) FROM lead_forms")).scalar() == 0  # inactive: invisible
+    with Session() as db:
+        db.execute(text("SELECT set_config('app.public_slug', '', true)"))
+        assert db.execute(text("SELECT count(*) FROM lead_forms")).scalar() == 0  # empty is not a wildcard
+
+    # The slug lets you READ one form; it never lets you write or touch another tenant's data.
+    with Session() as db:
+        db.execute(text("SELECT set_config('app.public_slug', :s, true)"), {"s": slug_b})
+        assert db.execute(text("UPDATE lead_forms SET title = 'hacked' WHERE slug = :s"), {"s": slug_b}).rowcount == 0
+    with Session() as db:
+        bind_tenant(db, org_a)
+        try:
+            db.execute(_form_sql(), {"id": uuid.uuid4(), "org": org_b, "slug": "d" * 32, "active": True})
+            raise AssertionError("cross-tenant insert should be refused")
+        except DBAPIError:
+            db.rollback()
