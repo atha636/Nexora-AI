@@ -789,3 +789,59 @@ export interface QualityOverview {
   failure_reasons: { reason: string; count: number }[]
   needs_attention: { feedback_id: string; trace_id: string | null; user_name: string | null; reason: string | null; created_at: string }[]
 }
+
+// ---------- public lead forms ----------
+export interface LeadForm {
+  id: string
+  name: string
+  slug: string
+  title: string
+  description: string | null
+  success_message: string
+  ask_phone: boolean
+  ask_company: boolean
+  ask_city: boolean
+  ask_message: boolean
+  default_priority: 'low' | 'medium' | 'high'
+  assigned_to: string | null
+  is_active: boolean
+  created_at: string
+  leads_total: number
+  leads_today: number
+}
+
+export interface LeadFormInput {
+  name: string
+  title: string
+  description?: string | null
+  success_message?: string
+  ask_phone?: boolean
+  ask_company?: boolean
+  ask_city?: boolean
+  ask_message?: boolean
+  default_priority?: 'low' | 'medium' | 'high'
+  assigned_to?: string | null
+  is_active?: boolean
+}
+
+export interface PublicFormInfo {
+  title: string
+  description: string | null
+  organization_name: string
+  ask_phone: boolean
+  ask_company: boolean
+  ask_city: boolean
+  ask_message: boolean
+  token: string
+}
+
+export interface PublicSubmission {
+  name: string
+  email?: string
+  phone?: string
+  company?: string
+  city?: string
+  message?: string
+  website?: string
+  token: string
+}

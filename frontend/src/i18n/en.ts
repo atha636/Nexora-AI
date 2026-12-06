@@ -20,6 +20,7 @@ export const en = {
   'nav.emails': 'Emails',
   'nav.approvals': 'Approvals',
   'nav.aiQuality': 'AI quality',
+  'nav.leadForms': 'Lead forms',
   'nav.observability': 'Observability',
   'nav.settings': 'Settings',
   'shell.main': 'Main',
@@ -177,6 +178,19 @@ export const en = {
   'voice.noSpeech': 'No speech heard. Check your microphone.',
   'voice.network': 'Voice needs an internet connection.',
   'voice.failed': 'Voice input failed. Please try again.',
+  'pf.name': 'Your name',
+  'pf.email': 'Email',
+  'pf.phone': 'Phone',
+  'pf.company': 'Company',
+  'pf.city': 'City',
+  'pf.message': 'How can we help?',
+  'pf.send': 'Send',
+  'pf.sending': 'Sending…',
+  'pf.loading': 'Loading…',
+  'pf.unavailable': 'This form isn’t available.',
+  'pf.contactHint': 'Please give an email address or a phone number so we can reach you.',
+  'pf.privacy': 'We only use your details to get back to you.',
+  'pf.retry': 'Try again',
 } as const
 
 export type Key = keyof typeof en

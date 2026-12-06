@@ -15,6 +15,8 @@ import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
 import Settings from './pages/Settings'
 import Goals from './pages/Goals'
+import LeadForms from './pages/LeadForms'
+import PublicForm from './pages/PublicForm'
 import Reports from './pages/Reports'
 import Tasks from './pages/Tasks'
 import Signup from './pages/Signup'
@@ -35,6 +37,7 @@ export default function App() {
       <Route path="signup" element={<Signup />} />
       <Route path="forgot-password" element={<ForgotPassword />} />
       <Route path="reset-password" element={<ResetPassword />} />
+      <Route path="f/:slug" element={<PublicForm />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="dashboard" element={<Dashboard />} />
@@ -43,6 +46,7 @@ export default function App() {
           <Route path="knowledge" element={<Knowledge />} />
           <Route path="emails" element={<Emails />} />
           <Route path="workflows" element={<Workflows />} />
+          <Route path="lead-forms" element={<LeadForms />} />
           <Route path="ai-quality" element={<AIQuality />} />
           <Route path="observability" element={<Observability />} />
           <Route path="approvals" element={<Approvals />} />

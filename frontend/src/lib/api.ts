@@ -1,6 +1,10 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  LeadForm,
+  LeadFormInput,
+  PublicFormInfo,
+  PublicSubmission,
   AnswerFeedbackItem,
   FeedbackRating,
   QualityOverview,
@@ -403,3 +407,26 @@ export const tasksApi = {
     (await api.patch<Task>(`/tasks/${id}`, body)).data,
   remove: async (id: string) => api.delete(`/tasks/${id}`),
 }
+
+// ---------- lead forms ----------
+export const leadFormsApi = {
+  list: async () => (await api.get<LeadForm[]>('/lead-forms')).data,
+  create: async (body: LeadFormInput) => (await api.post<LeadForm>('/lead-forms', body)).data,
+  update: async (id: string, body: Partial<LeadFormInput>) => (await api.patch<LeadForm>(`/lead-forms/${id}`, body)).data,
+  rotate: async (id: string) => (await api.post<LeadForm>(`/lead-forms/${id}/rotate`)).data,
+  remove: async (id: string) => api.delete(`/lead-forms/${id}`),
+}
+
+/** The public form page is for visitors who are not signed in: its own client, so it never sends a login
+ *  token and a 401 can never log anybody out. */
+const publicClient = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1', timeout: 30_000 })
+export const publicFormsApi = {
+  get: async (slug: string) => (await publicClient.get<PublicFormInfo>(`/public/forms/${encodeURIComponent(slug)}`)).data,
+  submit: async (slug: string, body: PublicSubmission) =>
+    (await publicClient.post<{ ok: boolean; message: string }>(`/public/forms/${encodeURIComponent(slug)}/submit`, body)).data,
+}
+
+/** The link people share and the snippet they paste into a website. */
+export const formLink = (slug: string) => `${window.location.origin}/f/${slug}`
+export const formEmbed = (slug: string) =>
+  `<iframe src="${formLink(slug)}" title="Contact form" width="100%" height="560" style="border:0;max-width:480px"></iframe>`
