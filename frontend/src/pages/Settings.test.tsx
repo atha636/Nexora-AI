@@ -21,7 +21,10 @@ vi.mock('../lib/api', () => ({
     add: vi.fn(),
     changeRole: async (id: string, role: string) => { s.calls.push(`role:${id}:${role}`); return { ...team[3], role } },
     remove: async (id: string) => { s.calls.push(`remove:${id}`) },
+    resetTwoFactor: async (id: string) => { s.calls.push(`reset2fa:${id}`) },
   },
+  twoFactorApi: { status: async () => ({ enabled: false, backup_codes_left: 0 }) },
+  auditApi: { exportCsv: async () => ({ blob: new Blob(), name: 'x.csv', truncated: false }) },
 }))
 vi.mock('../lib/auth', () => ({
   useAuth: () => ({
@@ -65,6 +68,27 @@ describe('Settings', () => {
     const dialog = screen.getByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
     expect(s.calls).toContain('remove:e')
+  })
+
+  it('asks before resetting a teammate\'s two-factor login', async () => {
+    setup()
+    await userEvent.click(await screen.findByLabelText('Reset two-factor login for Eve Employee'))
+    expect(s.calls).toEqual([])
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }))
+    expect(s.calls).toContain('reset2fa:e')
+    expect(screen.queryByLabelText('Reset two-factor login for Olivia Owner')).toBeNull()
+  })
+
+  it('shows the audit export only to admins', async () => {
+    setup()
+    expect(await screen.findByRole('button', { name: /Download CSV/ })).toBeInTheDocument()
+  })
+
+  it('hides the audit export from managers', async () => {
+    s.role = 'manager'
+    setup()
+    await screen.findByText('Eve Employee')
+    expect(screen.queryByRole('button', { name: /Download CSV/ })).toBeNull()
   })
 
   it('shows employees a read-only team list', async () => {

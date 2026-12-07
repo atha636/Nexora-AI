@@ -845,3 +845,14 @@ export interface PublicSubmission {
   website?: string
   token: string
 }
+
+// ---------- two-factor login ----------
+export type LoginResult = { access_token: string | null; mfa_required: boolean; mfa_token: string | null }
+export interface TwoFactorStatus {
+  enabled: boolean
+  backup_codes_left: number
+}
+export interface TwoFactorSetup {
+  secret: string
+  otpauth_uri: string
+}

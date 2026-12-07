@@ -6,7 +6,10 @@ import { ROLE_RANK, type Role, type User } from './types'
 interface AuthState {
   user: User | null
   isLoading: boolean
-  login: (email: string, password: string) => Promise<void>
+  /** Resolves to null when signed in, or to the temporary token when a two-factor code is still needed. */
+  login: (email: string, password: string) => Promise<{ mfaToken: string } | null>
+  /** Second step of a two-factor sign-in: an authenticator code or a backup code. */
+  loginWithCode: (mfaToken: string, code: string) => Promise<void>
   signup: (input: SignupInput) => Promise<void>
   logout: () => Promise<void>
   /** True when the signed-in user's role is `role` or higher. */
@@ -44,7 +47,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isLoading: hasToken && isLoading,
       login: async (email, password) => {
-        const { access_token } = await authApi.login(email, password)
+        const res = await authApi.login(email, password)
+        if (res.mfa_required && res.mfa_token) return { mfaToken: res.mfa_token }
+        if (!res.access_token) throw new Error('Sign-in failed')
+        tokenStore.set(res.access_token)
+        setHasToken(true)
+        await queryClient.invalidateQueries({ queryKey: ['me'] })
+        return null
+      },
+      loginWithCode: async (mfaToken, code) => {
+        const { access_token } = await authApi.loginWithCode(mfaToken, code)
         tokenStore.set(access_token)
         setHasToken(true)
         await queryClient.invalidateQueries({ queryKey: ['me'] })

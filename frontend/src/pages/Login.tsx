@@ -16,7 +16,10 @@ const schema = z.object({
 type Values = z.infer<typeof schema>
 
 export default function Login() {
-  const { user, login } = useAuth()
+  const { user, login, loginWithCode } = useAuth()
+  const [mfaToken, setMfaToken] = useState<string | null>(null)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/dashboard'
   const [serverError, setServerError] = useState<string | null>(null)
@@ -31,12 +34,65 @@ export default function Login() {
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null)
     try {
-      await login(values.email, values.password)
-      navigate(from, { replace: true })
+      const next = await login(values.email, values.password)
+      if (next) setMfaToken(next.mfaToken)
+      else navigate(from, { replace: true })
     } catch (e) {
       setServerError(errorMessage(e, 'Could not sign in.'))
     }
   })
+
+  async function submitCode(e: React.FormEvent) {
+    e.preventDefault()
+    if (!mfaToken || !code.trim()) return
+    setServerError(null)
+    setBusy(true)
+    try {
+      await loginWithCode(mfaToken, code.trim())
+      navigate(from, { replace: true })
+    } catch (err) {
+      setServerError(errorMessage(err, 'Could not sign in.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (mfaToken) {
+    return (
+      <AuthShell title="Two-factor check" subtitle="Enter the 6-digit code from your authenticator app, or one of your backup codes.">
+        <form onSubmit={submitCode} className="space-y-4" noValidate>
+          <TextField
+            label="Authentication code"
+            autoComplete="one-time-code"
+            inputMode="text"
+            autoFocus
+            maxLength={32}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          {serverError && (
+            <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
+              {serverError}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={busy || !code.trim()}>
+            {busy ? 'Checking…' : 'Verify and sign in'}
+          </Button>
+          <button
+            type="button"
+            className="w-full text-center text-sm text-slate-400 hover:text-electric"
+            onClick={() => {
+              setMfaToken(null)
+              setCode('')
+              setServerError(null)
+            }}
+          >
+            Back to sign in
+          </button>
+        </form>
+      </AuthShell>
+    )
+  }
 
   return (
     <AuthShell title="Welcome back" subtitle="Sign in to your workspace.">

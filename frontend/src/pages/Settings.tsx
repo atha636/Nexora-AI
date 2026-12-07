@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Moon, Sparkles, Sun, Trash2, UserPlus } from 'lucide-react'
+import { KeyRound, Moon, Sparkles, Sun, Trash2, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
 import { inputClass, SelectField, TextField } from '../components/ui/Field'
 import { ConfirmDialog, Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
+import AuditExport from '../components/security/AuditExport'
+import TwoFactorPanel from '../components/security/TwoFactor'
 import { TOUR_EVENT } from '../components/layout/ProductTour'
 import { LANGS, useT } from '../i18n'
 import { useTheme } from '../hooks/useTheme'
@@ -279,6 +281,18 @@ function TeamSection() {
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
+  const [resetting, setResetting] = useState<TeamMember | null>(null)
+  const reset2fa = useMutation({
+    mutationFn: (id: string) => teamApi.resetTwoFactor(id),
+    onSuccess: () => {
+      toast.success('Two-factor login reset. They can sign in with their password and set it up again.')
+      setResetting(null)
+    },
+    onError: (e) => {
+      toast.error(errorMessage(e))
+      setResetting(null)
+    },
+  })
   const remove = useMutation({
     mutationFn: (id: string) => teamApi.remove(id),
     onSuccess: () => {
@@ -342,6 +356,14 @@ function TeamSection() {
                     ))}
                   </select>
                   <button
+                    aria-label={`Reset two-factor login for ${m.full_name}`}
+                    title="Reset two-factor login (they lost their phone)"
+                    onClick={() => setResetting(m)}
+                    className="rounded-md p-2 text-slate-500 hover:bg-navy-700 hover:text-amber-300"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                  </button>
+                  <button
                     aria-label={`Remove ${m.full_name}`}
                     title="Remove from organization"
                     onClick={() => setRemoving(m)}
@@ -362,6 +384,14 @@ function TeamSection() {
       )}
       <AddMemberModal open={adding} onClose={() => setAdding(false)} />
       <ConfirmDialog
+        open={!!resetting}
+        title="Reset two-factor login?"
+        message={resetting ? `${resetting.full_name} will be able to sign in with just their password until they set two-factor up again. Only do this after you're sure it's really them.` : ''}
+        confirmLabel="Reset"
+        onConfirm={() => resetting && reset2fa.mutate(resetting.id)}
+        onCancel={() => setResetting(null)}
+      />
+      <ConfirmDialog
         open={!!removing}
         title="Remove this person?"
         message={removing ? `${removing.full_name} will lose access to ${user?.organization.name}. Their leads become unassigned.` : ''}
@@ -369,6 +399,16 @@ function TeamSection() {
         onConfirm={() => removing && remove.mutate(removing.id)}
         onCancel={() => setRemoving(null)}
       />
+    </Section>
+  )
+}
+
+function AuditSection() {
+  const { can } = useAuth()
+  if (!can('admin')) return null
+  return (
+    <Section title="Audit log" hint="Download who did what and when, for compliance or a security review.">
+      <AuditExport />
     </Section>
   )
 }
@@ -382,10 +422,14 @@ export default function Settings() {
       </div>
       <ProfileSection />
       <PasswordSection />
+      <Section title="Two-factor login" hint="Ask for a code from your phone as well as your password, so a stolen password isn't enough.">
+        <TwoFactorPanel />
+      </Section>
       <AppearanceSection />
       <LanguageSection />
       <OrganizationSection />
       <TeamSection />
+      <AuditSection />
     </div>
   )
 }

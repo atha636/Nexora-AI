@@ -1,6 +1,9 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  LoginResult,
+  TwoFactorSetup,
+  TwoFactorStatus,
   LeadForm,
   LeadFormInput,
   PublicFormInfo,
@@ -156,8 +159,11 @@ export interface SignupInput {
 
 export const authApi = {
   signup: async (body: SignupInput) => (await api.post<{ access_token: string }>('/auth/signup', body)).data,
+  /** Either a finished login, or (two-factor on) a request for the code with a short-lived `mfa_token`. */
   login: async (email: string, password: string) =>
-    (await api.post<{ access_token: string }>('/auth/login', { email, password })).data,
+    (await api.post<LoginResult>('/auth/login', { email, password })).data,
+  loginWithCode: async (mfaToken: string, code: string) =>
+    (await api.post<{ access_token: string }>('/auth/login/2fa', { mfa_token: mfaToken, code })).data,
   logout: async () => api.post('/auth/logout'),
   me: async () => (await api.get<User>('/auth/me')).data,
   team: async () => (await api.get<TeamMember[]>('/team')).data,
@@ -183,6 +189,7 @@ export const teamApi = {
   changeRole: async (id: string, role: Exclude<Role, 'owner'>) =>
     (await api.patch<TeamMember>(`/team/${id}`, { role })).data,
   remove: async (id: string) => api.delete(`/team/${id}`),
+  resetTwoFactor: async (id: string) => api.post(`/team/${id}/reset-2fa`),
 }
 
 // ---------- leads ----------
@@ -430,3 +437,22 @@ export const publicFormsApi = {
 export const formLink = (slug: string) => `${window.location.origin}/f/${slug}`
 export const formEmbed = (slug: string) =>
   `<iframe src="${formLink(slug)}" title="Contact form" width="100%" height="560" style="border:0;max-width:480px"></iframe>`
+
+// ---------- two-factor login and audit export ----------
+export const twoFactorApi = {
+  status: async () => (await api.get<TwoFactorStatus>('/auth/2fa/status')).data,
+  setup: async (password: string) => (await api.post<TwoFactorSetup>('/auth/2fa/setup', { password })).data,
+  enable: async (code: string) => (await api.post<{ backup_codes: string[] }>('/auth/2fa/enable', { code })).data.backup_codes,
+  disable: async (password: string, code: string) => api.post('/auth/2fa/disable', { password, code }),
+  newBackupCodes: async (password: string, code: string) =>
+    (await api.post<{ backup_codes: string[] }>('/auth/2fa/backup-codes', { password, code })).data.backup_codes,
+}
+
+export const auditApi = {
+  /** The CSV needs the login header, so it is fetched here and saved by the browser. */
+  exportCsv: async (params: { since?: string; until?: string; action?: string }) => {
+    const res = await api.get<Blob>('/activity/export.csv', { params, responseType: 'blob' })
+    const name = /filename="([^"]+)"/.exec(String(res.headers['content-disposition'] ?? ''))?.[1] ?? 'nexora-audit.csv'
+    return { blob: res.data, name, truncated: res.headers['x-export-truncated'] === 'true' }
+  },
+}
