@@ -12,6 +12,7 @@ from app.db.tenancy import bind_tenant
 from app.core.ratelimit import rate_limit
 from app.core.security import (
     create_access_token,
+    create_mfa_token,
     create_reset_token,
     decode_reset_token,
     hash_password,
@@ -26,6 +27,7 @@ from app.schemas.auth import (
     ForgotPasswordResponse,
     ResetPasswordRequest,
     LoginRequest,
+    LoginResponse,
     MeResponse,
     OrganizationOut,
     SignupRequest,
@@ -64,13 +66,15 @@ def signup(body: SignupRequest, db: Session = Depends(get_db)) -> TokenResponse:
     return TokenResponse(access_token=create_access_token(str(user.id)))
 
 
-@router.post("/login", response_model=TokenResponse, dependencies=[Depends(rate_limit("login", 10))])
-def login(body: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+@router.post("/login", response_model=LoginResponse, dependencies=[Depends(rate_limit("login", 10))])
+def login(body: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
     user = db.scalar(select(Profile).where(Profile.email == body.email))
     # Same message for "no such user" and "wrong password" on purpose.
     if not verify_password(body.password, user.password_hash if user else None):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
-    return TokenResponse(access_token=create_access_token(str(user.id)))
+    if user.totp_enabled:  # right password, but a second step is needed before any access is given
+        return LoginResponse(mfa_required=True, mfa_token=create_mfa_token(str(user.id)))
+    return LoginResponse(access_token=create_access_token(str(user.id)))
 
 
 @router.post("/logout")

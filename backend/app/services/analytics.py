@@ -216,6 +216,12 @@ def sales_performance(db: Session, org_id: uuid.UUID, months: int) -> list[Sales
 _SUMMARIES = {
     "organization.created": "Workspace created",
     "lead.created": "Lead created",
+    "auth.2fa_enabled": "Two-factor login turned on",
+    "auth.2fa_disabled": "Two-factor login turned off",
+    "auth.backup_code_used": "Backup code used to sign in",
+    "auth.backup_codes_renewed": "Backup codes renewed",
+    "member.2fa_reset": "Two-factor login reset for a teammate",
+    "audit.exported": "Audit log exported",
     "lead_form.created": "Lead form created",
     "lead_form.updated": "Lead form updated",
     "lead_form.rotated": "Lead form link changed",

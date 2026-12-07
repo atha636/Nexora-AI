@@ -31,6 +31,34 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
+class LoginResponse(BaseModel):
+    """Either a finished login (`access_token`) or, when the account has two-factor on, a request for the
+    code (`mfa_required` + a short-lived `mfa_token` that is good for nothing else)."""
+
+    access_token: str | None = None
+    token_type: str = "bearer"
+    mfa_required: bool = False
+    mfa_token: str | None = None
+
+
+class MfaLoginRequest(BaseModel):
+    mfa_token: str = Field(min_length=1, max_length=2000)
+    code: str = Field(min_length=1, max_length=32)  # a 6-digit app code or a backup code
+
+
+class PasswordAndCode(BaseModel):
+    password: str = Field(min_length=1, max_length=72)
+    code: str = Field(min_length=1, max_length=32)
+
+
+class PasswordOnly(BaseModel):
+    password: str = Field(min_length=1, max_length=72)
+
+
+class CodeOnly(BaseModel):
+    code: str = Field(min_length=1, max_length=32)
+
+
 class OrganizationOut(BaseModel):
     id: uuid.UUID
     name: str

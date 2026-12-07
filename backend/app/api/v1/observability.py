@@ -1,14 +1,19 @@
 """Observability: who ran what, how long it took, what failed. Managers and above only, except that
 anyone can open the trace of their own run."""
 
+import csv
+import io
+import json
 import uuid
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import ROLE_RANK, AuthContext, get_auth_context, require_role
+from app.api.deps import ROLE_RANK, AuthContext, get_auth_context, log_activity, require_role
+from app.api.v1.reports import csv_cell
+from app.core.ratelimit import rate_limit
 from app.db.models import ActivityLog, AgentRun, Profile, ToolExecution, utcnow
 from app.db.session import get_db
 from app.schemas.agent import ToolExecutionOut
@@ -145,3 +150,60 @@ def activity(
         for a, name in rows
     ]
     return ActivityPage(items=items, total=total)
+
+
+MAX_AUDIT_ROWS = 50_000
+
+
+@router.get("/activity/export.csv", dependencies=[Depends(rate_limit("audit-export", 5))])
+def export_audit_log(
+    since: date | None = Query(None, description="First day to include (UTC). Default: 90 days ago"),
+    until: date | None = Query(None, description="Last day to include (UTC). Default: today"),
+    action: str | None = Query(None, max_length=60, description="Prefix filter, e.g. 'auth'"),
+    ctx: AuthContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+) -> Response:
+    """The organization's audit trail as a CSV (admins and owners). Oldest first, capped at 50,000 rows.
+    The export itself is recorded in the audit trail."""
+    today = datetime.now(timezone.utc).date()
+    start_day = since or today - timedelta(days=90)
+    end_day = until or today
+    if start_day > end_day:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "'since' must not be after 'until'")
+    if (end_day - start_day).days > 366:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Please export at most a year at a time")
+    start = datetime.combine(start_day, time.min, tzinfo=timezone.utc)
+    end = datetime.combine(end_day + timedelta(days=1), time.min, tzinfo=timezone.utc)
+    where = [ActivityLog.organization_id == ctx.organization_id, ActivityLog.created_at >= start, ActivityLog.created_at < end]
+    if action:
+        escaped = action.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        where.append(ActivityLog.action.like(f"{escaped}%", escape="\\"))
+    rows = db.execute(
+        select(ActivityLog, Profile.full_name, Profile.email)
+        .join(Profile, Profile.id == ActivityLog.actor_id, isouter=True)
+        .where(*where)
+        .order_by(ActivityLog.created_at, ActivityLog.id)
+        .limit(MAX_AUDIT_ROWS + 1)
+    ).all()
+    truncated = len(rows) > MAX_AUDIT_ROWS
+    rows = rows[:MAX_AUDIT_ROWS]
+
+    buf = io.StringIO()
+    writer = csv.writer(buf, quoting=csv.QUOTE_ALL)
+    writer.writerow(["time_utc", "who", "email", "action", "entity_type", "entity_id", "details"])
+    for a, name, email in rows:
+        when = a.created_at if a.created_at.tzinfo else a.created_at.replace(tzinfo=timezone.utc)
+        details = json.dumps(a.details, ensure_ascii=False, sort_keys=True, default=str) if a.details else ""
+        cells = [when.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), name or "System / visitor", email or "", a.action, a.entity_type, a.entity_id or "", details]
+        writer.writerow([csv_cell(c) for c in cells])  # formula-safe: a name like =HYPERLINK(...) stays text
+    log_activity(db, ctx, entity_type="audit", action="audit.exported", details={"rows": len(rows), "since": start_day.isoformat(), "until": end_day.isoformat(), "truncated": truncated})
+    db.commit()
+    return Response(
+        "\ufeff" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="nexora-audit-{start_day}-to-{end_day}.csv"',
+            "Cache-Control": "no-store",
+            "X-Export-Truncated": "true" if truncated else "false",
+        },
+    )

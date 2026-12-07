@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context, log_activity, require_role
 from app.core.security import hash_password
-from app.db.models import Lead, OrganizationMember, Profile
+from app.db.models import BackupCode, Lead, OrganizationMember, Profile
 from app.db.session import get_db
 from app.schemas.account import RoleUpdate
 from app.schemas.auth import TeamMemberCreate, TeamMemberOut
@@ -115,4 +115,23 @@ def remove_member(
     )
     db.delete(m)
     log_activity(db, ctx, entity_type="member", entity_id=profile_id, action="member.removed")
+    db.commit()
+
+
+@router.post("/{profile_id}/reset-2fa", status_code=status.HTTP_204_NO_CONTENT)
+def reset_two_factor(
+    profile_id: uuid.UUID,
+    ctx: AuthContext = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+) -> None:
+    """For someone who lost their phone AND their backup codes: turns their two-factor off so they can sign in
+    with their password and set it up again. Same rules as changing a role: not yourself, not the owner,
+    and only the owner may do it to an admin."""
+    _target(db, ctx, profile_id)
+    user = db.get(Profile, profile_id)
+    user.totp_enabled = False
+    user.totp_secret_enc = None
+    user.totp_last_step = None
+    db.execute(delete(BackupCode).where(BackupCode.profile_id == profile_id))
+    log_activity(db, ctx, entity_type="member", entity_id=profile_id, action="member.2fa_reset")
     db.commit()

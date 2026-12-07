@@ -82,3 +82,23 @@ def decode_reset_token(token: str) -> tuple[str, str] | None:
 
 def reset_token_matches(password_hash: str, fingerprint: str) -> bool:
     return _fingerprint(password_hash) == fingerprint
+
+
+MFA_MINUTES = 5
+
+
+def create_mfa_token(user_id: str) -> str:
+    """Handed out after a correct password when two-factor is on. It proves only "the password was right",
+    works only on the code-check endpoint, and expires in a few minutes. It is not a login token."""
+    now = datetime.now(timezone.utc)
+    payload = {"sub": user_id, "purpose": "mfa", "iat": now, "exp": now + timedelta(minutes=MFA_MINUTES)}
+    return jwt.encode(payload, get_settings().secret_key, algorithm=ALGORITHM)
+
+
+def decode_mfa_token(token: str) -> str | None:
+    try:
+        payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    sub = payload.get("sub")
+    return sub if payload.get("purpose") == "mfa" and isinstance(sub, str) else None
