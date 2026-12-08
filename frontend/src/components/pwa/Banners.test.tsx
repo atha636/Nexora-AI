@@ -1,49 +1,48 @@
-import { Download, Smartphone } from 'lucide-react'
-import { useInstallPrompt } from '../../pwa/useInstallPrompt'
-import { useToast } from '../ui/Toast'
-import { Button } from '../ui/Button'
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import OfflineBanner from './OfflineBanner'
+import UpdateBanner from './UpdateBanner'
 
-function isIOS(): boolean {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent)
-}
+vi.mock('../../pwa/registerSW', () => ({
+  registerServiceWorker: (cb: () => void) => {
+    ;(globalThis as Record<string, unknown>).__readyCb = cb
+  },
+  activateWaitingServiceWorker: vi.fn(),
+}))
 
-/** Shown in Settings. Chrome/Edge/Android get a real one-click install; iOS Safari never exposes that
- *  API, so it gets the "Add to Home Screen" steps instead; everyone already installed sees that instead. */
-export default function InstallCard() {
-  const { canInstall, installed, install } = useInstallPrompt()
-  const toast = useToast()
+describe('OfflineBanner', () => {
+  const setOnline = (v: boolean) => Object.defineProperty(navigator, 'onLine', { value: v, configurable: true })
+  afterEach(() => setOnline(true))
 
-  if (installed) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-slate-300">
-        <Smartphone className="size-5 text-emerald-400" aria-hidden /> Nexora is installed on this device.
-      </p>
-    )
-  }
+  it('is hidden while online and appears when the connection drops', () => {
+    setOnline(true)
+    render(<OfflineBanner />)
+    expect(screen.queryByRole('status')).toBeNull()
+    act(() => {
+      setOnline(false)
+      window.dispatchEvent(new Event('offline'))
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(/offline/i)
+  })
+})
 
-  if (canInstall) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-300">Install Nexora for a full-screen app and a home-screen icon.</p>
-        <Button
-          onClick={async () => {
-            const outcome = await install()
-            if (outcome === 'accepted') toast.success('Nexora installed')
-          }}
-        >
-          <Download className="size-4" aria-hidden /> Install app
-        </Button>
-      </div>
-    )
-  }
+describe('UpdateBanner', () => {
+  beforeEach(() => {
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: { addEventListener: vi.fn(), removeEventListener: vi.fn() },
+      configurable: true,
+    })
+  })
 
-  if (isIOS()) {
-    return (
-      <p className="text-sm text-slate-300">
-        On iPhone or iPad: open this page in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
-      </p>
-    )
-  }
-
-  return <p className="text-sm text-slate-400">Open this page in Chrome or Edge to install it as an app, or use your browser’s menu for an “Install app” or “Add to Home Screen” option.</p>
-}
+  it('stays hidden until an update is ready, then offers to reload', async () => {
+    render(<UpdateBanner />)
+    expect(screen.queryByRole('status')).toBeNull()
+    ;(globalThis as { __readyCb?: () => void }).__readyCb?.()
+    expect(await screen.findByText(/new version/i)).toBeInTheDocument()
+    const user = userEvent.setup()
+    const btn = screen.getByRole('button', { name: 'Reload' })
+    await user.click(btn)
+    expect(btn).toBeDisabled()
+  })
+})
