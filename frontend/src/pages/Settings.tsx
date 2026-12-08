@@ -7,6 +7,7 @@ import { inputClass, SelectField, TextField } from '../components/ui/Field'
 import { ConfirmDialog, Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
 import AuditExport from '../components/security/AuditExport'
+import InstallCard from '../components/pwa/InstallCard'
 import TwoFactorPanel from '../components/security/TwoFactor'
 import { TOUR_EVENT } from '../components/layout/ProductTour'
 import { LANGS, useT } from '../i18n'
@@ -422,6 +423,9 @@ export default function Settings() {
       </div>
       <ProfileSection />
       <PasswordSection />
+      <Section title="Install Nexora" hint="Use Nexora like a native app, with its own icon and window.">
+        <InstallCard />
+      </Section>
       <Section title="Two-factor login" hint="Ask for a code from your phone as well as your password, so a stolen password isn't enough.">
         <TwoFactorPanel />
       </Section>
