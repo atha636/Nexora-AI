@@ -173,6 +173,21 @@ class ExecutionOut(BaseModel):
     created_by_name: str | None
 
 
+class WorkflowTemplateOut(BaseModel):
+    id: str
+    category: str
+    name: str
+    summary: str
+    trigger_type: str
+    conditions: list[dict]
+    actions: list[dict]
+
+
+class UseTemplateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)] | None = None
+
+
 class ExecutionList(BaseModel):
     items: list[ExecutionOut]
     total: int

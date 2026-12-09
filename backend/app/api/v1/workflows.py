@@ -14,10 +14,13 @@ from app.schemas.workflow import (
     ExecutionBrief,
     ExecutionList,
     ExecutionOut,
+    UseTemplateRequest,
     WorkflowCreate,
     WorkflowOut,
+    WorkflowTemplateOut,
     WorkflowUpdate,
 )
+from app.services import workflow_templates as templates
 from app.services import workflows as svc
 from app.services.llm import ChatLLM, LLMError, get_chat_llm
 
@@ -115,6 +118,42 @@ def cancel(execution_id: uuid.UUID, ctx: AuthContext = Depends(require_role("man
 
 
 # ---------------------------------------------------------------- definitions
+# ---------------------------------------------------------------- templates gallery (declared before /{id})
+@router.get("/templates", response_model=list[WorkflowTemplateOut])
+def list_templates(ctx: AuthContext = Depends(get_auth_context)) -> list[WorkflowTemplateOut]:
+    """A curated set of ready-made automations anyone can browse; only an admin can actually use one."""
+    return [
+        WorkflowTemplateOut(
+            id=t["id"], category=t["category"], name=t["name"], summary=t["summary"],
+            trigger_type=t["definition"]["trigger_type"], conditions=t["definition"]["conditions"], actions=t["definition"]["actions"],
+        )
+        for t in templates.TEMPLATES
+    ]
+
+
+@router.post("/templates/{template_id}", response_model=WorkflowOut, status_code=status.HTTP_201_CREATED)
+def use_template(
+    template_id: str, body: UseTemplateRequest, ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)
+) -> WorkflowOut:
+    """Creates a real workflow from a template. Goes through the same validated schema as a hand-built
+    one, so a template can never create anything a person couldn't also build in the editor."""
+    t = templates.get_template(template_id)
+    if t is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That template doesn't exist.")
+    spec = WorkflowCreate.model_validate({**t["definition"], "name": body.name or t["definition"]["name"]})
+    w = Workflow(
+        organization_id=ctx.organization_id, created_by=ctx.user.id, name=spec.name, description=spec.description,
+        trigger_type=spec.trigger_type, is_active=True,
+        conditions=[c.model_dump() for c in spec.conditions], actions=[a.model_dump(exclude_none=True) for a in spec.actions],
+    )
+    db.add(w)
+    db.flush()
+    log_activity(db, ctx, entity_type="workflow", entity_id=w.id, action="workflow.created_from_template", details={"name": w.name, "template_id": template_id})
+    db.commit()
+    db.refresh(w)
+    return workflow_out(db, w)
+
+
 @router.get("", response_model=list[WorkflowOut])
 def list_workflows(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> list[WorkflowOut]:
     rows = db.scalars(select(Workflow).where(Workflow.organization_id == ctx.organization_id).order_by(Workflow.created_at.desc(), Workflow.id))

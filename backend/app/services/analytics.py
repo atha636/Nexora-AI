@@ -247,6 +247,7 @@ _SUMMARIES = {
     "document.deleted": "Document deleted",
     "agent.run": "AI assistant answered a question",
     "workflow.created": "Workflow created",
+    "workflow.created_from_template": "Workflow created from a template",
     "workflow.updated": "Workflow updated",
     "workflow.deleted": "Workflow deleted",
     "workflow.completed": "Workflow run completed",
