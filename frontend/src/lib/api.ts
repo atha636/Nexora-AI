@@ -1,6 +1,7 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  WorkflowTemplate,
   LoginResult,
   TwoFactorSetup,
   TwoFactorStatus,
@@ -367,6 +368,9 @@ export const workflowsApi = {
   run: async (id: string) => (await api.post<Execution>(`/workflows/executions/${id}/run`, undefined, { timeout: 120_000 })).data,
   retry: async (id: string) => (await api.post<Execution>(`/workflows/executions/${id}/retry`, undefined, { timeout: 120_000 })).data,
   cancel: async (id: string) => (await api.post<Execution>(`/workflows/executions/${id}/cancel`)).data,
+  templates: async () => (await api.get<WorkflowTemplate[]>('/workflows/templates')).data,
+  useTemplate: async (templateId: string, name?: string) =>
+    (await api.post<Workflow>(`/workflows/templates/${templateId}`, { name: name || undefined })).data,
 }
 
 // ---------- observability (managers and above) ----------

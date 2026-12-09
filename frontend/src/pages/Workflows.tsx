@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { GitBranch, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import { GitBranch, LayoutTemplate, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import StatusPill from '../components/emails/StatusPill'
 import FlowDiagram from '../components/workflows/FlowDiagram'
 import RunDetail from '../components/workflows/RunDetail'
 import RunModal from '../components/workflows/RunModal'
+import TemplateGallery from '../components/workflows/TemplateGallery'
 import WorkflowBuilder from '../components/workflows/WorkflowBuilder'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
@@ -31,6 +32,7 @@ export default function Workflows() {
   const [tab, setTab] = useState<'flows' | 'runs'>('flows')
   const [filter, setFilter] = useState('')
   const [building, setBuilding] = useState<Workflow | 'new' | null>(null)
+  const [gallery, setGallery] = useState(false)
   const [running, setRunning] = useState<Workflow | null>(null)
   const [deleting, setDeleting] = useState<Workflow | null>(null)
   const [viewing, setViewing] = useState<Execution | null>(null)
@@ -70,11 +72,16 @@ export default function Workflows() {
           <h1 className="text-2xl font-semibold tracking-tight">Workflows</h1>
           <p className="mt-1 text-sm text-slate-400">Automate follow-ups. Workflows write drafts and ask for approval; they never send anything on their own.</p>
         </div>
-        {isAdmin && (
-          <Button onClick={() => setBuilding('new')}>
-            <Plus className="h-4 w-4" aria-hidden /> New workflow
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setGallery(true)}>
+            <LayoutTemplate className="h-4 w-4" aria-hidden /> Templates
           </Button>
-        )}
+          {isAdmin && (
+            <Button onClick={() => setBuilding('new')}>
+              <Plus className="h-4 w-4" aria-hidden /> New workflow
+            </Button>
+          )}
+        </div>
       </div>
 
       <div role="tablist" aria-label="Workflow views" className="flex gap-2">
@@ -191,6 +198,7 @@ export default function Workflows() {
         </>
       )}
 
+      <TemplateGallery open={gallery} canUse={isAdmin} onClose={() => setGallery(false)} />
       {building && <WorkflowBuilder existing={building === 'new' ? undefined : building} onClose={() => setBuilding(null)} />}
       {running && (
         <RunModal

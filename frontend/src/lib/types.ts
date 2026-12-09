@@ -381,6 +381,15 @@ export interface WorkflowDefinition {
   actions: WorkflowAction[]
   is_active: boolean
 }
+export interface WorkflowTemplate {
+  id: string
+  category: string
+  name: string
+  summary: string
+  trigger_type: 'manual' | 'lead_created'
+  conditions: WorkflowCondition[]
+  actions: WorkflowAction[]
+}
 export interface Workflow extends WorkflowDefinition {
   id: string
   created_by_name: string | null
