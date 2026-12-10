@@ -1,7 +1,7 @@
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.auth import Name, Password
 
@@ -16,7 +16,12 @@ class PasswordChange(BaseModel):
 
 
 class OrganizationUpdate(BaseModel):
-    name: Name
+    """Change the name and/or brand colour; send only what changes. `brand_color: ""` clears the colour."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name | None = None
+    brand_color: str | None = Field(default=None, pattern=r"^(#[0-9a-fA-F]{6})?$")
 
 
 class RoleUpdate(BaseModel):

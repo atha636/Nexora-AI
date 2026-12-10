@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
@@ -62,6 +63,8 @@ class CodeOnly(BaseModel):
 class OrganizationOut(BaseModel):
     id: uuid.UUID
     name: str
+    brand_color: str | None = None
+    logo_version: int | None = None  # set when the company has a logo; changes whenever the logo does
 
 
 class MeResponse(BaseModel):
@@ -99,3 +102,32 @@ class ForgotPasswordResponse(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=10, max_length=2000)
     new_password: Password
+
+class InviteCreate(_EmailMixin):
+    # "owner" can't be granted through the API.
+    role: Literal["admin", "manager", "employee"] = "employee"
+
+
+class InviteOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    role: str
+    expires_at: datetime
+    created_at: datetime
+
+
+class InviteCreated(InviteOut):
+    link: str  # shown once, here only: just a hash of the secret is stored
+
+
+class InviteInfo(BaseModel):
+    """What someone holding the link may see before accepting."""
+
+    organization_name: str
+    email: str
+    role: str
+
+
+class InviteAccept(BaseModel):
+    full_name: Name
+    password: Password

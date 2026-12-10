@@ -21,6 +21,7 @@ from app.core.security import (
 )
 from app.db.models import ActivityLog, Organization, OrganizationMember, Profile
 from app.db.session import get_db
+from app.services.branding import organization_out
 from app.services.email_provider import EmailSendError, get_email_provider
 from app.schemas.auth import (
     ForgotPasswordRequest,
@@ -93,7 +94,7 @@ def me(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_d
         email=ctx.user.email,
         full_name=ctx.user.full_name,
         role=ctx.role,
-        organization=OrganizationOut(id=org.id, name=org.name),
+        organization=organization_out(org),
     )
 
 

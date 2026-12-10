@@ -39,3 +39,9 @@ def bind_public_slug(db: Session, slug: str) -> None:
     Transaction-local: once the form is found we switch to bind_tenant with ITS organization."""
     if db.get_bind().dialect.name == "postgresql":
         db.execute(text("SELECT set_config('app.public_slug', :slug, true)"), {"slug": slug})
+
+def bind_invite_hash(db: Session, token_hash: str) -> None:
+    """Lets someone holding an invite link read exactly that one invitation (RLS policy `public_lookup`).
+    Transaction-local: once found, switch to bind_tenant with the invitation's organization."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT set_config('app.invite_hash', :h, true)"), {"h": token_hash})

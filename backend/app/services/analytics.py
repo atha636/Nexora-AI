@@ -215,6 +215,12 @@ def sales_performance(db: Session, org_id: uuid.UUID, months: int) -> list[Sales
 # ---------- recent activity ----------
 _SUMMARIES = {
     "organization.created": "Workspace created",
+    "organization.updated": "Company details changed",
+    "organization.logo_changed": "Company logo changed",
+    "organization.logo_removed": "Company logo removed",
+    "invite.created": "Teammate invited",
+    "invite.revoked": "Invitation cancelled",
+    "invite.accepted": "Invitation accepted",
     "lead.created": "Lead created",
     "auth.2fa_enabled": "Two-factor login turned on",
     "auth.2fa_disabled": "Two-factor login turned off",

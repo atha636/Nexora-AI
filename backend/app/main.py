@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import account, agent, ai_quality, lead_import, two_factor, lead_forms, public_forms, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, leads, notifications, observability, sales, tasks, reports, team, views, workflows
+from app.api.v1 import account, agent, ai_quality, lead_import, two_factor, lead_forms, public_forms, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, invites, leads, notifications, observability, sales, tasks, reports, team, views, workflows
 from app.core.config import get_settings
 from app.core.logging_safety import install_redaction
 from app.db.session import get_session_factory
@@ -95,7 +95,9 @@ app.add_middleware(
 for r in (
     health.router,
     auth.router,
+    invites.team_router,  # before team.router so /team/invites is never read as a member id
     team.router,
+    invites.public_router,
     account.router,
     lead_import.router,  # before leads.router: /leads/import/... must not be read as a lead id
     lead_notes.router,  # /leads/{id}/notes
