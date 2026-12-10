@@ -59,6 +59,9 @@ import type {
   TaskList,
   TaskSummary,
   TeamMember,
+  Invite,
+  InviteCreated,
+  InviteInfo,
   User,
   SavedView,
   ReportSummary,
@@ -183,6 +186,16 @@ export const accountApi = {
   changePassword: async (current_password: string, new_password: string) =>
     api.post('/account/password', { current_password, new_password }),
   renameOrganization: async (name: string) => (await api.patch<User>('/account/organization', { name })).data,
+  /** Send only what changes. `brand_color: ''` clears the colour. */
+  updateOrganization: async (body: { name?: string; brand_color?: string }) =>
+    (await api.patch<User>('/account/organization', body)).data,
+  uploadLogo: async (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return (await api.put<User>('/account/organization/logo', form)).data
+  },
+  removeLogo: async () => (await api.delete<User>('/account/organization/logo')).data,
+  logoBlob: async () => (await api.get<Blob>('/account/organization/logo', { responseType: 'blob' })).data,
 }
 
 export const teamApi = {
@@ -191,6 +204,17 @@ export const teamApi = {
     (await api.patch<TeamMember>(`/team/${id}`, { role })).data,
   remove: async (id: string) => api.delete(`/team/${id}`),
   resetTwoFactor: async (id: string) => api.post(`/team/${id}/reset-2fa`),
+  invites: async () => (await api.get<Invite[]>('/team/invites')).data,
+  invite: async (email: string, role: Exclude<Role, 'owner'>) =>
+    (await api.post<InviteCreated>('/team/invites', { email, role })).data,
+  revokeInvite: async (id: string) => api.delete(`/team/invites/${id}`),
+}
+
+// Public: used by someone who has an invite link and no account yet.
+export const invitesApi = {
+  info: async (token: string) => (await api.get<InviteInfo>(`/invites/${encodeURIComponent(token)}`)).data,
+  accept: async (token: string, body: { full_name: string; password: string }) =>
+    (await api.post<{ access_token: string }>(`/invites/${encodeURIComponent(token)}/accept`, body)).data,
 }
 
 // ---------- leads ----------

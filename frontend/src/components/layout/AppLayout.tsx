@@ -1,3 +1,4 @@
+import CompanyLogo from '../company/CompanyLogo'
 import { Logo } from '../ui/Logo'
 import CommandPalette from './CommandPalette'
 import NotificationBell from './NotificationBell'
@@ -60,9 +61,14 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const taskBadge = tasks.data?.overdue ? { n: tasks.data.overdue, tone: 'bg-red-500/20 text-red-300', label: t('shell.overdue', { n: tasks.data.overdue }) } : tasks.data?.open ? { n: tasks.data.open, tone: 'bg-navy-700 text-slate-300', label: t('shell.openTasks', { n: tasks.data.open }) } : null
   return (
     <nav aria-label={t('shell.main')} className="flex h-full flex-col gap-1 p-4">
-      <div className="mb-6 flex items-center gap-2 px-2">
-        <Logo size={36} />
-        <span className="text-lg font-semibold tracking-tight">Nexora AI</span>
+      <div className="mb-6 flex items-center gap-2.5 px-2">
+        {user ? <CompanyLogo org={user.organization} size={36} /> : <Logo size={36} />}
+        <div className="min-w-0 leading-tight">
+          <p className="truncate text-base font-semibold tracking-tight" title={user?.organization.name}>
+            {user?.organization.name ?? 'Nexora AI'}
+          </p>
+          <p className="text-[11px] text-slate-500">Nexora AI</p>
+        </div>
       </div>
       {nav.filter((n) => !n.minRole || (user && ROLE_RANK[user.role] >= ROLE_RANK[n.minRole])).map(({ to, label, icon: Icon }) => (
         <NavLink

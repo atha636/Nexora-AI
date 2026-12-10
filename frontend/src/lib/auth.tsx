@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { UNAUTHORIZED_EVENT, authApi, tokenStore, type SignupInput } from './api'
+import { UNAUTHORIZED_EVENT, authApi, invitesApi, tokenStore, type SignupInput } from './api'
 import { ROLE_RANK, type Role, type User } from './types'
 
 interface AuthState {
@@ -11,6 +11,8 @@ interface AuthState {
   /** Second step of a two-factor sign-in: an authenticator code or a backup code. */
   loginWithCode: (mfaToken: string, code: string) => Promise<void>
   signup: (input: SignupInput) => Promise<void>
+  /** Creates the account behind an invite link and signs in. */
+  acceptInvite: (token: string, input: { full_name: string; password: string }) => Promise<void>
   logout: () => Promise<void>
   /** True when the signed-in user's role is `role` or higher. */
   can: (role: Role) => boolean
@@ -63,6 +65,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signup: async (input) => {
         const { access_token } = await authApi.signup(input)
+        tokenStore.set(access_token)
+        setHasToken(true)
+        await queryClient.invalidateQueries({ queryKey: ['me'] })
+      },
+      acceptInvite: async (token, input) => {
+        const { access_token } = await invitesApi.accept(token, input)
         tokenStore.set(access_token)
         setHasToken(true)
         await queryClient.invalidateQueries({ queryKey: ['me'] })

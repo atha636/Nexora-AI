@@ -12,7 +12,34 @@ export interface User {
   email: string
   full_name: string
   role: Role
-  organization: { id: string; name: string }
+  organization: Organization
+}
+
+export interface Organization {
+  id: string
+  name: string
+  brand_color: string | null
+  /** Set when the company has a logo; changes whenever the logo does (used to refresh the cached image). */
+  logo_version: number | null
+}
+
+export interface Invite {
+  id: string
+  email: string
+  role: Role
+  expires_at: string
+  created_at: string
+}
+
+export interface InviteCreated extends Invite {
+  /** Shown once, when the invite is created. */
+  link: string
+}
+
+export interface InviteInfo {
+  organization_name: string
+  email: string
+  role: Role
 }
 
 export interface TeamMember {

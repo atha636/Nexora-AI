@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Moon, Sparkles, Sun, Trash2, UserPlus } from 'lucide-react'
+import { KeyRound, Link2, Moon, Sparkles, Sun, Trash2, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
 import { inputClass, SelectField, TextField } from '../components/ui/Field'
 import { ConfirmDialog, Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
+import CompanyBranding from '../components/company/CompanyBranding'
+import { InviteModal, PendingInvites } from '../components/company/Invites'
 import AuditExport from '../components/security/AuditExport'
 import InstallCard from '../components/pwa/InstallCard'
 import TwoFactorPanel from '../components/security/TwoFactor'
@@ -166,42 +168,6 @@ function AppearanceSection() {
   )
 }
 
-function OrganizationSection() {
-  const { user, can } = useAuth()
-  const toast = useToast()
-  const qc = useQueryClient()
-  const [name, setName] = useState(user?.organization.name ?? '')
-  const rename = useMutation({
-    mutationFn: () => accountApi.renameOrganization(name.trim()),
-    onSuccess: (me) => {
-      qc.setQueryData(['me'], me)
-      toast.success('Organization renamed')
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  })
-  const editable = can('admin')
-  return (
-    <Section title="Organization" hint={editable ? 'Shown in the top bar and on emails.' : 'Only admins can rename the organization.'}>
-      <form
-        className="flex max-w-md items-end gap-3"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault()
-          if (name.trim()) rename.mutate()
-        }}
-      >
-        <div className="flex-1">
-          <TextField label="Organization name" value={name} maxLength={120} disabled={!editable} onChange={(e) => setName(e.target.value)} />
-        </div>
-        {editable && (
-          <Button type="submit" disabled={rename.isPending || !name.trim() || name.trim() === user?.organization.name}>
-            Save
-          </Button>
-        )}
-      </form>
-    </Section>
-  )
-}
-
 function AddMemberModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user } = useAuth()
   const toast = useToast()
@@ -266,6 +232,7 @@ function TeamSection() {
   const toast = useToast()
   const qc = useQueryClient()
   const [adding, setAdding] = useState(false)
+  const [inviting, setInviting] = useState(false)
   const [removing, setRemoving] = useState<TeamMember | null>(null)
   const team = useQuery({ queryKey: ['team'], queryFn: authApi.team })
   const manage = can('admin')
@@ -311,11 +278,16 @@ function TeamSection() {
 
   return (
     <Section title="Team" hint="Everyone with access to this organization.">
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex flex-wrap justify-end gap-2">
         {manage && (
-          <Button onClick={() => setAdding(true)}>
-            <UserPlus className="h-4 w-4" aria-hidden /> Add teammate
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setAdding(true)}>
+              <UserPlus className="h-4 w-4" aria-hidden /> Add with password
+            </Button>
+            <Button onClick={() => setInviting(true)}>
+              <Link2 className="h-4 w-4" aria-hidden /> Invite by link
+            </Button>
+          </>
         )}
       </div>
       {team.isLoading ? (
@@ -383,6 +355,8 @@ function TeamSection() {
       {manage && (
         <p className="mt-3 text-xs text-slate-500">Removing someone unassigns their leads. Their past activity stays in the history.</p>
       )}
+      <PendingInvites />
+      <InviteModal open={inviting} onClose={() => setInviting(false)} />
       <AddMemberModal open={adding} onClose={() => setAdding(false)} />
       <ConfirmDialog
         open={!!resetting}
@@ -431,7 +405,9 @@ export default function Settings() {
       </Section>
       <AppearanceSection />
       <LanguageSection />
-      <OrganizationSection />
+      <Section title="Company" hint="Your company name, logo and colour. The logo shows in the sidebar for everyone.">
+        <CompanyBranding />
+      </Section>
       <TeamSection />
       <AuditSection />
     </div>

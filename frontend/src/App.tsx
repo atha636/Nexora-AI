@@ -16,6 +16,7 @@ import ResetPassword from './pages/ResetPassword'
 import Settings from './pages/Settings'
 import Goals from './pages/Goals'
 import LeadForms from './pages/LeadForms'
+import AcceptInvite from './pages/AcceptInvite'
 import PublicForm from './pages/PublicForm'
 import Reports from './pages/Reports'
 import Tasks from './pages/Tasks'
@@ -38,6 +39,7 @@ export default function App() {
       <Route path="forgot-password" element={<ForgotPassword />} />
       <Route path="reset-password" element={<ResetPassword />} />
       <Route path="f/:slug" element={<PublicForm />} />
+      <Route path="invite/:token" element={<AcceptInvite />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="dashboard" element={<Dashboard />} />

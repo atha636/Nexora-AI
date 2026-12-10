@@ -16,9 +16,12 @@ const team = [
 vi.mock('../lib/api', () => ({
   errorMessage: (e: unknown) => String(e),
   authApi: { team: async () => team },
-  accountApi: { updateProfile: vi.fn(), changePassword: vi.fn(), renameOrganization: vi.fn() },
+  accountApi: { updateProfile: vi.fn(), changePassword: vi.fn(), renameOrganization: vi.fn(), updateOrganization: vi.fn(), uploadLogo: vi.fn(), removeLogo: vi.fn(), logoBlob: vi.fn() },
   teamApi: {
     add: vi.fn(),
+    invites: async () => [],
+    invite: vi.fn(),
+    revokeInvite: vi.fn(),
     changeRole: async (id: string, role: string) => { s.calls.push(`role:${id}:${role}`); return { ...team[3], role } },
     remove: async (id: string) => { s.calls.push(`remove:${id}`) },
     resetTwoFactor: async (id: string) => { s.calls.push(`reset2fa:${id}`) },
@@ -28,7 +31,7 @@ vi.mock('../lib/api', () => ({
 }))
 vi.mock('../lib/auth', () => ({
   useAuth: () => ({
-    user: { id: 'me', email: 'me@x.com', full_name: 'Me Myself', role: s.role, organization: { id: 'org', name: 'Acme' } },
+    user: { id: 'me', email: 'me@x.com', full_name: 'Me Myself', role: s.role, organization: { id: 'org', name: 'Acme', brand_color: null, logo_version: null } },
     can: (r: string) => ({ employee: 0, manager: 1, admin: 2, owner: 3 })[s.role]! >= ({ employee: 0, manager: 1, admin: 2, owner: 3 })[r]!,
   }),
 }))
@@ -97,7 +100,7 @@ describe('Settings', () => {
     await screen.findByText('Eve Employee')
     expect(screen.queryByRole('button', { name: /Add teammate/ })).toBeNull()
     expect(screen.queryByLabelText('Remove Eve Employee')).toBeNull()
-    expect(screen.getByLabelText('Organization name')).toBeDisabled()
+    expect(screen.getByLabelText('Company name')).toBeDisabled()
   })
 
   it('keeps the password button disabled until the form is valid', async () => {
