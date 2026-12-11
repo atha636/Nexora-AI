@@ -39,11 +39,12 @@ vi.mock('../../lib/api', () => ({
     },
   },
 }))
-vi.mock('../../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => (r === 'manager' ? st.role === 'manager' : true) }) }))
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => canFor(st.role)(r) }) }))
 vi.mock('../ui/Toast', () => ({ useToast: () => ({ success: () => {}, error: () => {} }) }))
 
 import Knowledge from '../../pages/Knowledge'
 import AskPanel from './AskPanel'
+import { canFor } from '../../test/permissions'
 
 const wrap = (ui: React.ReactElement) =>
   render(

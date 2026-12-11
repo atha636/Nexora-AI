@@ -20,11 +20,12 @@ vi.mock('../../lib/api', () => ({
   },
 }))
 vi.mock('../../lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'me' }, can: (r: string) => ({ employee: 0, manager: 1 })[r]! <= ({ employee: 0, manager: 1 })[st.role]! }),
+  useAuth: () => ({ user: { id: 'me' }, can: (r: string) => canFor(st.role)(r) }),
 }))
 vi.mock('../ui/Toast', () => ({ useToast: () => ({ success: () => {}, error: () => {} }) }))
 
 import LeadTasks from './LeadTasks'
+import { canFor } from '../../test/permissions'
 
 const setup = () =>
   render(

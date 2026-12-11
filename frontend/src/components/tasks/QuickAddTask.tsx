@@ -22,7 +22,7 @@ export default function QuickAddTask({ leadId, onAdded }: { leadId?: string; onA
   const [title, setTitle] = useState('')
   const [date, setDate] = useState('')
   const [assignee, setAssignee] = useState('')
-  const team = useQuery({ queryKey: ['team'], queryFn: authApi.team, enabled: can('manager') })
+  const team = useQuery({ queryKey: ['team'], queryFn: authApi.team, enabled: can('team.view_work') })
 
   const add = useMutation({
     mutationFn: () =>
@@ -82,7 +82,7 @@ export default function QuickAddTask({ leadId, onAdded }: { leadId?: string; onA
           onChange={(e) => setDate(e.target.value)}
           className="rounded-lg border border-line bg-navy-950 px-2 py-1 text-xs text-slate-300 focus:border-electric focus:outline-none"
         />
-        {can('manager') && (
+        {can('team.view_work') && (
           <select
             aria-label="Assign to"
             value={assignee}

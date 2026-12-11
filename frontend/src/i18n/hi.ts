@@ -22,6 +22,7 @@ export const hi: Record<Key, string> = {
   'nav.aiQuality': 'AI गुणवत्ता',
   'nav.leadForms': 'लीड फ़ॉर्म',
   'nav.observability': 'ऑब्ज़र्वेबिलिटी',
+  'nav.roles': 'भूमिकाएँ',
   'nav.settings': 'सेटिंग्स',
   'shell.main': 'मुख्य',
   'shell.search': 'खोजें या सीधे जाएँ…',

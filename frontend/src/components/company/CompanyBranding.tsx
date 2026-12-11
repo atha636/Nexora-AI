@@ -19,7 +19,7 @@ export default function CompanyBranding() {
   const qc = useQueryClient()
   const fileRef = useRef<HTMLInputElement>(null)
   const org = user!.organization
-  const editable = can('admin')
+  const editable = can('settings.manage')
   const [name, setName] = useState(org.name)
   const [color, setColor] = useState(org.brand_color ?? '')
   const colorOk = color === '' || HEX.test(color)

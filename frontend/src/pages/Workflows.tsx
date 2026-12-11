@@ -62,8 +62,8 @@ export default function Workflows() {
     },
   })
 
-  const isAdmin = can('admin')
-  const canRun = can('manager')
+  const isAdmin = can('workflows.manage')
+  const canRun = can('workflows.run')
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">

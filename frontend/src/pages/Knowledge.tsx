@@ -185,7 +185,7 @@ export default function Knowledge() {
         <span className="text-xs text-slate-500">PDF, DOCX or TXT · up to {MAX_UPLOAD_BYTES / (1024 * 1024)} MB each</span>
       </label>
 
-      {can('manager') && <AddFromUrl />}
+      {can('documents.manage') && <AddFromUrl />}
 
       <Card className="overflow-hidden">
         <div className="border-b border-line px-5 py-3 text-sm font-semibold text-slate-200">Documents</div>
@@ -282,7 +282,7 @@ export default function Knowledge() {
                         >
                           <MessageSquare className="h-4 w-4" />
                         </button>
-                        {can('manager') && (
+                        {can('documents.manage') && (
                           <>
                             <button
                               aria-label={`Re-index ${d.filename}`}

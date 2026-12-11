@@ -31,12 +31,13 @@ vi.mock('../../lib/api', () => ({
     },
   },
 }))
-vi.mock('../../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => (r === 'manager' ? st.role === 'manager' : true) }) }))
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => canFor(st.role)(r) }) }))
 vi.mock('../ui/Toast', () => ({ useToast: () => ({ success: () => {}, error: () => {} }) }))
 vi.mock('../../lib/goals', async (orig) => ({ ...(await orig<typeof import('../../lib/goals')>()), currentMonth: () => '2026-12' }))
 
 import GoalsCard from '../dashboard/GoalsCard'
 import Goals from '../../pages/Goals'
+import { canFor } from '../../test/permissions'
 
 const wrap = (ui: React.ReactElement) =>
   render(

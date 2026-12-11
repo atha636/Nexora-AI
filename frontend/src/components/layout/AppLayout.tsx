@@ -14,6 +14,7 @@ import {
   GitBranch,
   LayoutDashboard,
   LogOut,
+  ShieldCheck,
   Mail,
   Activity,
   ThumbsUp,
@@ -32,7 +33,6 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { approvalsApi, tasksApi } from '../../lib/api'
 import { useT } from '../../i18n'
 import { useAuth } from '../../lib/auth'
-import { ROLE_RANK } from '../../lib/types'
 
 const nav = [
   { to: '/dashboard', label: 'nav.dashboard' as const, icon: LayoutDashboard },
@@ -46,16 +46,17 @@ const nav = [
   { to: '/workflows', label: 'nav.workflows' as const, icon: GitBranch },
   { to: '/emails', label: 'nav.emails' as const, icon: Mail },
   { to: '/approvals', label: 'nav.approvals' as const, icon: CheckSquare },
-  { to: '/lead-forms', label: 'nav.leadForms' as const, icon: ClipboardList, minRole: 'manager' as const },
-  { to: '/ai-quality', label: 'nav.aiQuality' as const, icon: ThumbsUp, minRole: 'manager' as const },
-  { to: '/observability', label: 'nav.observability' as const, icon: Activity, minRole: 'manager' as const },
+  { to: '/lead-forms', label: 'nav.leadForms' as const, icon: ClipboardList, perms: ['forms.manage'] },
+  { to: '/ai-quality', label: 'nav.aiQuality' as const, icon: ThumbsUp, perms: ['observability.view'] },
+  { to: '/observability', label: 'nav.observability' as const, icon: Activity, perms: ['observability.view'] },
+  { to: '/roles', label: 'nav.roles' as const, icon: ShieldCheck, perms: ['roles.manage', 'team.manage'] },
   { to: '/settings', label: 'nav.settings' as const, icon: Settings },
 ]
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pending = useQuery({ queryKey: ['approvals', 'pending'], queryFn: () => approvalsApi.list('pending'), refetchInterval: 60_000 })
   const tasks = useQuery({ queryKey: ['tasks-summary'], queryFn: tasksApi.summary, refetchInterval: 60_000 }) // also creates due reminders
-  const { user } = useAuth()
+  const { user, can } = useAuth()
   const { t } = useT()
   const pendingCount = pending.data?.pending ?? 0
   const taskBadge = tasks.data?.overdue ? { n: tasks.data.overdue, tone: 'bg-red-500/20 text-red-300', label: t('shell.overdue', { n: tasks.data.overdue }) } : tasks.data?.open ? { n: tasks.data.open, tone: 'bg-navy-700 text-slate-300', label: t('shell.openTasks', { n: tasks.data.open }) } : null
@@ -70,7 +71,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <p className="text-[11px] text-slate-500">Nexora AI</p>
         </div>
       </div>
-      {nav.filter((n) => !n.minRole || (user && ROLE_RANK[user.role] >= ROLE_RANK[n.minRole])).map(({ to, label, icon: Icon }) => (
+      {nav.filter((n) => !n.perms || n.perms.some((p) => can(p))).map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
@@ -181,7 +182,7 @@ export default function AppLayout() {
             <div className="hidden text-right leading-tight sm:block">
               <p className="text-sm font-medium">{user?.full_name}</p>
               <p className="text-xs text-slate-500">
-                {user?.organization.name} · {user?.role}
+                {user?.organization.name} · {user?.role_label}
               </p>
             </div>
             <div

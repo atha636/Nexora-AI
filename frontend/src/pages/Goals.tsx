@@ -21,7 +21,7 @@ export default function Goals() {
   const [form, setForm] = useState<{ editing: Goal | null } | null>(null)
   const [deleting, setDeleting] = useState<Goal | null>(null)
   const goals = useQuery({ queryKey: ['goals', month], queryFn: () => goalsApi.list(month) })
-  const team = useQuery({ queryKey: ['team'], queryFn: authApi.team, enabled: can('manager') })
+  const team = useQuery({ queryKey: ['team'], queryFn: authApi.team, enabled: can('goals.manage') })
   const remove = useMutation({
     mutationFn: (g: Goal) => goalsApi.remove(g.id),
     onSuccess: () => {
@@ -35,7 +35,7 @@ export default function Goals() {
   const list = goals.data ?? []
   const teamGoals = list.filter((g) => g.salesperson_id === null)
   const people = list.filter((g) => g.salesperson_id !== null)
-  const canSet = can('manager') && month >= now
+  const canSet = can('goals.manage') && month >= now
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">

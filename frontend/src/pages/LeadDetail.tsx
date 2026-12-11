@@ -136,7 +136,7 @@ export default function LeadDetail() {
           <Button variant="outline" onClick={() => setEditing(true)}>
             <Pencil className="h-4 w-4" aria-hidden /> Edit
           </Button>
-          {can('manager') && (
+          {can('leads.delete') && (
             <Button variant="danger" onClick={() => setDeleting(true)}>
               <Trash2 className="h-4 w-4" aria-hidden /> Delete
             </Button>

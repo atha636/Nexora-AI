@@ -19,10 +19,11 @@ vi.mock('../../lib/api', () => ({
     remove: async (_l: string, id: string) => { st.removed.push(id) },
   },
 }))
-vi.mock('../../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => (r === 'manager' ? st.role !== 'employee' : true) }) }))
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => canFor(st.role)(r) }) }))
 vi.mock('../ui/Toast', () => ({ useToast: () => ({ success: () => {}, error: () => {} }) }))
 
 import LeadNotes from './LeadNotes'
+import { canFor } from '../../test/permissions'
 
 const setup = () =>
   render(

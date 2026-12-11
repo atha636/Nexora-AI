@@ -89,7 +89,7 @@ export default function SavedViews({ query, onChange }: { query: LeadQuery; onCh
                   {v.shared && <Share2 className="h-3 w-3 shrink-0 text-electric" aria-label="Shared with the team" />}
                   <span className="truncate">{v.name}</span>
                 </button>
-                {(v.mine || (v.shared && can('manager'))) && (
+                {(v.mine || (v.shared && can('team.view_work'))) && (
                   <button aria-label={`Delete view ${v.name}`} onClick={() => setDeleting(v)} className="rounded-full p-1.5 text-slate-500 hover:text-red-400">
                     <X className="h-3 w-3" />
                   </button>
@@ -108,7 +108,7 @@ export default function SavedViews({ query, onChange }: { query: LeadQuery; onCh
             </label>
             <input id="view-name" autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Hot leads in Delhi" className={inputClass} />
           </div>
-          {can('manager') && (
+          {can('team.view_work') && (
             <label className="flex items-center gap-2 text-sm text-slate-300">
               <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} /> Share with the whole team
             </label>

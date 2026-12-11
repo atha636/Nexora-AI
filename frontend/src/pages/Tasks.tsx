@@ -36,7 +36,7 @@ export default function Tasks() {
       </Card>
 
       <div className="flex flex-wrap items-center gap-2">
-        {can('manager') && (
+        {can('team.view_work') && (
           <div role="group" aria-label={t('tasks.whose')} className="mr-2 flex gap-2">
             <button aria-pressed={scope === 'mine'} className={pill(scope === 'mine')} onClick={() => setScope('mine')}>
               {t('tasks.mine')}

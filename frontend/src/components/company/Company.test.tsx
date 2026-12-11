@@ -11,7 +11,7 @@ const s = vi.hoisted(() => ({
   invites: [] as unknown[],
   accepted: null as unknown,
 }))
-const me = () => ({ id: 'u', email: 'a@x.com', full_name: 'A', role: s.role, organization: s.org })
+const me = () => ({ id: 'u', email: 'a@x.com', full_name: 'A', role: s.role, role_label: s.role, permissions: permissionsFor(s.role), organization: s.org })
 
 vi.mock('../../lib/api', () => ({
   errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
@@ -23,12 +23,13 @@ vi.mock('../../lib/api', () => ({
   },
   teamApi: {
     invites: async () => s.invites,
-    invite: async (email: string, role: string) => {
-      s.calls.push(['invite', email, role])
-      return { id: 'i1', email, role, expires_at: '2030-01-01T00:00:00Z', created_at: '2029-01-01T00:00:00Z', link: 'https://app.test/invite/SECRET' }
+    invite: async (email: string, choice: { role: string }) => {
+      s.calls.push(['invite', email, choice.role])
+      return { id: 'i1', email, role: choice.role, role_label: choice.role, expires_at: '2030-01-01T00:00:00Z', created_at: '2029-01-01T00:00:00Z', link: 'https://app.test/invite/SECRET' }
     },
     revokeInvite: async (id: string) => { s.calls.push(['revoke', id]) },
   },
+  rolesApi: { overview: async () => ({ builtin: [], custom: [], catalog: [], you_can_grant_sensitive: true }), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
   invitesApi: {
     info: async (t: string) => {
       if (t === 'bad') throw new Error('nope')
@@ -39,7 +40,7 @@ vi.mock('../../lib/api', () => ({
 vi.mock('../../lib/auth', () => ({
   useAuth: () => ({
     user: s.role === 'none' ? null : me(),
-    can: (r: string) => ({ employee: 0, manager: 1, admin: 2, owner: 3 })[s.role]! >= ({ employee: 0, manager: 1, admin: 2, owner: 3 })[r]!,
+    can: (r: string) => canFor(s.role)(r),
     acceptInvite: async (t: string, b: unknown) => { s.accepted = [t, b] },
   }),
 }))
@@ -49,6 +50,7 @@ import AcceptInvite from '../../pages/AcceptInvite'
 import CompanyBranding from './CompanyBranding'
 import CompanyLogo, { readableOn } from './CompanyLogo'
 import { InviteModal, PendingInvites } from './Invites'
+import { canFor, permissionsFor } from '../../test/permissions'
 
 const wrap = (ui: React.ReactNode, path = '/') =>
   render(
@@ -124,14 +126,14 @@ describe('Invites', () => {
   it('creates a link and shows it once to copy', async () => {
     wrap(<InviteModal open onClose={() => {}} />)
     await userEvent.type(screen.getByLabelText('Their email'), 'new@x.com')
-    await userEvent.selectOptions(screen.getByLabelText('Role'), 'manager')
+    await userEvent.selectOptions(screen.getByLabelText('Role'), 'builtin:manager')
     await userEvent.click(screen.getByRole('button', { name: /Create invite link/ }))
     expect(await screen.findByLabelText('Invitation link')).toHaveValue('https://app.test/invite/SECRET')
     expect(s.calls).toContainEqual(['invite', 'new@x.com', 'manager'])
   })
   it('only the owner can pick the admin role', () => {
     wrap(<InviteModal open onClose={() => {}} />)
-    expect(screen.queryByRole('option', { name: 'Admin' })).toBeNull()
+    expect(screen.getByRole('option', { name: 'Admin' })).toBeDisabled() // shown, but only the owner can pick it
   })
   it('lists waiting invitations and cancels one', async () => {
     s.invites = [{ id: 'i9', email: 'wait@x.com', role: 'employee', expires_at: '2030-01-01T00:00:00Z', created_at: '2029-01-01T00:00:00Z' }]

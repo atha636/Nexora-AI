@@ -58,7 +58,10 @@ import type {
   Task,
   TaskList,
   TaskSummary,
+  RoleChoice,
+  RoleOverview,
   TeamMember,
+  CustomRole,
   Invite,
   InviteCreated,
   InviteInfo,
@@ -179,6 +182,7 @@ export interface NewMemberInput {
   email: string
   password: string
   role: Exclude<Role, 'owner'>
+  custom_role_id?: string
 }
 
 export const accountApi = {
@@ -200,14 +204,22 @@ export const accountApi = {
 
 export const teamApi = {
   add: async (body: NewMemberInput) => (await api.post<TeamMember>('/team', body)).data,
-  changeRole: async (id: string, role: Exclude<Role, 'owner'>) =>
-    (await api.patch<TeamMember>(`/team/${id}`, { role })).data,
+  changeRole: async (id: string, choice: RoleChoice) => (await api.patch<TeamMember>(`/team/${id}`, choice)).data,
   remove: async (id: string) => api.delete(`/team/${id}`),
   resetTwoFactor: async (id: string) => api.post(`/team/${id}/reset-2fa`),
   invites: async () => (await api.get<Invite[]>('/team/invites')).data,
-  invite: async (email: string, role: Exclude<Role, 'owner'>) =>
-    (await api.post<InviteCreated>('/team/invites', { email, role })).data,
+  invite: async (email: string, choice: RoleChoice) =>
+    (await api.post<InviteCreated>('/team/invites', { email, ...choice })).data,
   revokeInvite: async (id: string) => api.delete(`/team/invites/${id}`),
+}
+
+export const rolesApi = {
+  overview: async () => (await api.get<RoleOverview>('/roles')).data,
+  create: async (body: { name: string; description?: string; permissions: string[] }) =>
+    (await api.post<CustomRole>('/roles', body)).data,
+  update: async (id: string, body: { name?: string; description?: string; permissions?: string[] }) =>
+    (await api.patch<CustomRole>(`/roles/${id}`, body)).data,
+  remove: async (id: string) => api.delete(`/roles/${id}`),
 }
 
 // Public: used by someone who has an invite link and no account yet.

@@ -4,26 +4,24 @@ import { useState, type FormEvent } from 'react'
 import { errorMessage, teamApi } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { titleCase } from '../../lib/format'
-import type { InviteCreated, Role } from '../../lib/types'
+import type { InviteCreated } from '../../lib/types'
+import RoleOptions, { choiceToValue, useRoleOverview, valueToChoice } from '../roles/RoleSelect'
 import { Button } from '../ui/Button'
 import { SelectField, TextField } from '../ui/Field'
 import { Modal } from '../ui/Modal'
 import { useToast } from '../ui/Toast'
 
-const ASSIGNABLE: Exclude<Role, 'owner'>[] = ['admin', 'manager', 'employee']
-
 export function InviteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { user } = useAuth()
   const toast = useToast()
   const qc = useQueryClient()
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState<Exclude<Role, 'owner'>>('employee')
+  const overview = useRoleOverview()
+  const [role, setRole] = useState(choiceToValue({ role: 'employee' }))
   const [created, setCreated] = useState<InviteCreated | null>(null)
   const [copied, setCopied] = useState(false)
-  const roles = user?.role === 'owner' ? ASSIGNABLE : ASSIGNABLE.filter((r) => r !== 'admin')
 
   const invite = useMutation({
-    mutationFn: () => teamApi.invite(email.trim(), role),
+    mutationFn: () => teamApi.invite(email.trim(), valueToChoice(role)),
     onSuccess: (inv) => {
       setCreated(inv)
       qc.invalidateQueries({ queryKey: ['invites'] })
@@ -32,7 +30,7 @@ export function InviteModal({ open, onClose }: { open: boolean; onClose: () => v
   })
   const close = () => {
     setEmail('')
-    setRole('employee')
+    setRole(choiceToValue({ role: 'employee' }))
     setCreated(null)
     setCopied(false)
     onClose()
@@ -73,12 +71,8 @@ export function InviteModal({ open, onClose }: { open: boolean; onClose: () => v
           }}
         >
           <TextField label="Their email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <SelectField label="Role" value={role} onChange={(e) => setRole(e.target.value as Exclude<Role, 'owner'>)}>
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {titleCase(r)}
-              </option>
-            ))}
+          <SelectField label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
+            <RoleOptions overview={overview.data} />
           </SelectField>
           <p className="text-xs text-slate-500">They choose their own name and password, so you never handle a password.</p>
           <div className="flex justify-end gap-2">
@@ -100,7 +94,7 @@ export function PendingInvites() {
   const { can, user } = useAuth()
   const toast = useToast()
   const qc = useQueryClient()
-  const admin = can('admin')
+  const admin = can('team.manage')
   const q = useQuery({ queryKey: ['invites'], queryFn: teamApi.invites, enabled: admin })
   const revoke = useMutation({
     mutationFn: (id: string) => teamApi.revokeInvite(id),
@@ -120,7 +114,7 @@ export function PendingInvites() {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm">{i.email}</p>
               <p className="text-xs text-slate-500">
-                {titleCase(i.role)} · expires {new Date(i.expires_at).toLocaleDateString()}
+                {i.role_label || titleCase(i.role)} · expires {new Date(i.expires_at).toLocaleDateString()}
               </p>
             </div>
             {(i.role !== 'admin' || user?.role === 'owner') && (

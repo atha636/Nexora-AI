@@ -207,7 +207,7 @@ export default function Leads() {
               </button>
             ))}
           </div>
-          {can('manager') && (
+          {can('leads.import') && (
             <Button variant="outline" onClick={() => setImporting(true)}>
               <Upload className="h-4 w-4" aria-hidden /> Import
             </Button>
@@ -304,7 +304,7 @@ export default function Leads() {
               </option>
             ))}
           </select>
-          {can('manager') && (
+          {can('leads.delete') && (
             <Button variant="danger" className="!py-1.5" onClick={() => setBulkDeleting(true)}>
               <Trash2 className="h-4 w-4" aria-hidden /> Delete
             </Button>
@@ -368,7 +368,7 @@ export default function Leads() {
                     <button className="rounded px-2 py-1.5 text-sm text-electric hover:bg-navy-700" onClick={() => setEditing(l)}>
                       Edit
                     </button>
-                    {can('manager') && (
+                    {can('leads.delete') && (
                       <button aria-label={`Delete ${l.name}`} className="rounded p-2 text-slate-400 hover:bg-navy-700 hover:text-red-400" onClick={() => setDeleting(l)}>
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -428,7 +428,7 @@ export default function Leads() {
                       <button className="rounded px-2 py-1 text-electric hover:bg-navy-700" onClick={() => setEditing(l)}>
                         Edit
                       </button>
-                      {can('manager') && (
+                      {can('leads.delete') && (
                         <button aria-label={`Delete ${l.name}`} className="rounded p-1.5 text-slate-400 hover:bg-navy-700 hover:text-red-400" onClick={() => setDeleting(l)}>
                           <Trash2 className="h-4 w-4" />
                         </button>

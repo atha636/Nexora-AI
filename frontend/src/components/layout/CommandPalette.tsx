@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity, ClipboardList, ThumbsUp, BarChart3, FileBarChart, BookOpen, CheckSquare, FileText, GitBranch, LayoutDashboard, LogOut, Mail,
-  ListChecks, MessageSquare, Target, Moon, Plus, Sparkles, Search, Settings, Sun, User, Users, type LucideIcon,
+  ListChecks, MessageSquare, Target, Moon, Plus, ShieldCheck, Sparkles, Search, Settings, Sun, User, Users, type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -9,7 +9,6 @@ import { useTheme } from '../../hooks/useTheme'
 import { TOUR_EVENT } from './ProductTour'
 import { documentsApi, leadsApi } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
-import { ROLE_RANK, type Role } from '../../lib/types'
 
 interface Item {
   id: string
@@ -21,7 +20,7 @@ interface Item {
   keywords?: string
 }
 
-const PAGES: { to: string; label: string; icon: LucideIcon; minRole?: Role; keywords?: string }[] = [
+const PAGES: { to: string; label: string; icon: LucideIcon; perms?: string[]; keywords?: string }[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, keywords: 'home overview kpi' },
   { to: '/assistant', label: 'AI Assistant', icon: MessageSquare, keywords: 'chat agent ask' },
   { to: '/leads', label: 'CRM leads', icon: Users, keywords: 'customers pipeline' },
@@ -33,9 +32,10 @@ const PAGES: { to: string; label: string; icon: LucideIcon; minRole?: Role; keyw
   { to: '/workflows', label: 'Workflows', icon: GitBranch, keywords: 'automation' },
   { to: '/emails', label: 'Emails', icon: Mail, keywords: 'drafts' },
   { to: '/approvals', label: 'Approvals', icon: CheckSquare, keywords: 'pending review' },
-  { to: '/lead-forms', label: 'Lead forms', icon: ClipboardList, minRole: 'manager', keywords: 'web form embed website capture public link' },
-  { to: '/ai-quality', label: 'AI quality', icon: ThumbsUp, minRole: 'manager', keywords: 'feedback rating thumbs reliability success' },
-  { to: '/observability', label: 'Observability', icon: Activity, minRole: 'manager', keywords: 'logs traces runs' },
+  { to: '/lead-forms', label: 'Lead forms', icon: ClipboardList, perms: ['forms.manage'], keywords: 'web form embed website capture public link' },
+  { to: '/ai-quality', label: 'AI quality', icon: ThumbsUp, perms: ['observability.view'], keywords: 'feedback rating thumbs reliability success' },
+  { to: '/observability', label: 'Observability', icon: Activity, perms: ['observability.view'], keywords: 'logs traces runs' },
+  { to: '/roles', label: 'Roles & permissions', icon: ShieldCheck, perms: ['roles.manage', 'team.manage'], keywords: 'access custom role permission who can' },
   { to: '/settings', label: 'Settings', icon: Settings, keywords: 'profile team password organization' },
 ]
 
@@ -82,7 +82,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
     const match = (s: string) => !q || s.toLowerCase().includes(q)
     const out: Item[] = []
     for (const p of PAGES) {
-      if (p.minRole && !(user && ROLE_RANK[user.role] >= ROLE_RANK[p.minRole])) continue
+      if (p.perms && !p.perms.some((k) => can(k))) continue
       if (match(`${p.label} ${p.keywords ?? ''}`)) out.push({ id: p.to, group: 'Go to', label: p.label, icon: p.icon, run: go(p.to) })
     }
     const actions: Item[] = [

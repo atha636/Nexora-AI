@@ -16,13 +16,14 @@ const team = [
 vi.mock('../lib/api', () => ({
   errorMessage: (e: unknown) => String(e),
   authApi: { team: async () => team },
+  rolesApi: { overview: async () => ({ builtin: [], custom: [], catalog: [], you_can_grant_sensitive: true }), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
   accountApi: { updateProfile: vi.fn(), changePassword: vi.fn(), renameOrganization: vi.fn(), updateOrganization: vi.fn(), uploadLogo: vi.fn(), removeLogo: vi.fn(), logoBlob: vi.fn() },
   teamApi: {
     add: vi.fn(),
     invites: async () => [],
     invite: vi.fn(),
     revokeInvite: vi.fn(),
-    changeRole: async (id: string, role: string) => { s.calls.push(`role:${id}:${role}`); return { ...team[3], role } },
+    changeRole: async (id: string, choice: { role?: string; custom_role_id?: string }) => { s.calls.push(`role:${id}:${choice.role ?? choice.custom_role_id}`); return { ...team[3], role: choice.role ?? 'employee' } },
     remove: async (id: string) => { s.calls.push(`remove:${id}`) },
     resetTwoFactor: async (id: string) => { s.calls.push(`reset2fa:${id}`) },
   },
@@ -31,18 +32,22 @@ vi.mock('../lib/api', () => ({
 }))
 vi.mock('../lib/auth', () => ({
   useAuth: () => ({
-    user: { id: 'me', email: 'me@x.com', full_name: 'Me Myself', role: s.role, organization: { id: 'org', name: 'Acme', brand_color: null, logo_version: null } },
-    can: (r: string) => ({ employee: 0, manager: 1, admin: 2, owner: 3 })[s.role]! >= ({ employee: 0, manager: 1, admin: 2, owner: 3 })[r]!,
+    user: { id: 'me', email: 'me@x.com', full_name: 'Me Myself', role: s.role, role_label: s.role, permissions: permissionsFor(s.role), organization: { id: 'org', name: 'Acme', brand_color: null, logo_version: null } },
+    can: (r: string) => canFor(s.role)(r),
   }),
 }))
 vi.mock('../components/ui/Toast', () => ({ useToast: () => ({ success: () => {}, error: () => {} }) }))
 
 import Settings from './Settings'
+import { MemoryRouter } from 'react-router-dom'
+import { canFor, permissionsFor } from '../test/permissions'
 
 const setup = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Settings />
+      <MemoryRouter>
+        <Settings />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 
@@ -60,7 +65,7 @@ describe('Settings', () => {
 
   it('changes a role', async () => {
     setup()
-    await userEvent.selectOptions(await screen.findByLabelText('Role for Eve Employee'), 'manager')
+    await userEvent.selectOptions(await screen.findByLabelText('Role for Eve Employee'), 'builtin:manager')
     expect(s.calls).toContain('role:e:manager')
   })
 

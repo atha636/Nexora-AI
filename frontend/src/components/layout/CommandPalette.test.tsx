@@ -14,12 +14,13 @@ vi.mock('../../lib/api', () => ({
 vi.mock('../../lib/auth', () => ({
   useAuth: () => ({
     user: { role: auth.role },
-    can: (r: string) => ({ employee: 0, manager: 1, admin: 2, owner: 3 })[auth.role]! >= ({ employee: 0, manager: 1, admin: 2, owner: 3 })[r]!,
+    can: (r: string) => canFor(auth.role)(r),
     logout: async () => {},
   }),
 }))
 
 import CommandPalette from './CommandPalette'
+import { canFor } from '../../test/permissions'
 
 function Where() {
   const l = useLocation()

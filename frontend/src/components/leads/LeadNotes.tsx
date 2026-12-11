@@ -217,7 +217,7 @@ export default function LeadNotes({ leadId }: { leadId: string }) {
                     {n.pinned && <span className="ml-2 text-brand">Pinned</span>}
                   </span>
                   <span className="flex gap-1">
-                    {(n.can_edit || can('manager')) && (
+                    {(n.can_edit || can('team.view_work')) && (
                       <button type="button" aria-label={n.pinned ? 'Unpin note' : 'Pin note'} className="rounded p-1 hover:bg-white/10" onClick={() => pin.mutate(n)}>
                         {n.pinned ? <PinOff className="size-4" aria-hidden /> : <Pin className="size-4" aria-hidden />}
                       </button>

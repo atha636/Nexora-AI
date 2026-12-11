@@ -128,7 +128,7 @@ export default function Reports() {
           <Button variant="outline" onClick={() => window.print()} disabled={!r}>
             <Printer className="h-4 w-4" aria-hidden /> {t('rep.pdf')}
           </Button>
-          {can('manager') && (
+          {can('reports.export') && (
             <>
               <Button variant="outline" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate('leads')}>
                 <Download className="h-4 w-4" aria-hidden /> {t('rep.leadsCsv')}
@@ -142,7 +142,7 @@ export default function Reports() {
       </div>
       <p className="text-xs text-slate-500" data-print-hide>
         {t('rep.pdfHelp')}
-        {!can('manager') && ` ${t('rep.csvManagers')}`}
+        {!can('reports.export') && ` ${t('rep.csvManagers')}`}
       </p>
 
       {q.isLoading && <Skeleton className="h-64 w-full" />}

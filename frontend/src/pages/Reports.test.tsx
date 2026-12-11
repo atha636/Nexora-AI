@@ -27,12 +27,13 @@ vi.mock('../lib/api', () => ({
     },
   },
 }))
-vi.mock('../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => (r === 'manager' ? st.role !== 'employee' : true) }) }))
+vi.mock('../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => canFor(st.role)(r) }) }))
 vi.mock('../lib/download', () => ({ saveBlob: (_b: Blob, n: string) => st.saved.push(n) }))
 vi.mock('../components/ui/Toast', () => ({ useToast: () => ({ success: () => {}, error: () => {} }) }))
 vi.mock('../components/charts/Charts', () => ({ RevenueChart: () => <div>revenue chart</div> }))
 
 import Reports from './Reports'
+import { canFor } from '../test/permissions'
 
 const setup = () =>
   render(

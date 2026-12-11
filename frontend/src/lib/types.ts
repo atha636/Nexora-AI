@@ -12,6 +12,10 @@ export interface User {
   email: string
   full_name: string
   role: Role
+  /** "Manager", or the name of the person's custom role. */
+  role_label: string
+  /** Everything this person may do. The screens show or hide things from this; the server enforces it. */
+  permissions: string[]
   organization: Organization
 }
 
@@ -27,6 +31,8 @@ export interface Invite {
   id: string
   email: string
   role: Role
+  role_label: string
+  custom_role_id: string | null
   expires_at: string
   created_at: string
 }
@@ -40,6 +46,7 @@ export interface InviteInfo {
   organization_name: string
   email: string
   role: Role
+  role_label: string
 }
 
 export interface TeamMember {
@@ -47,6 +54,8 @@ export interface TeamMember {
   email: string
   full_name: string
   role: Role
+  role_label: string
+  custom_role_id: string | null
 }
 
 export interface Lead {
@@ -892,3 +901,39 @@ export interface TwoFactorSetup {
   secret: string
   otpauth_uri: string
 }
+// ---------- roles & permissions ----------
+export interface PermissionInfo {
+  key: string
+  label: string
+  description: string
+  group: string
+  /** Powerful: only the owner can give it to a custom role. */
+  sensitive: boolean
+}
+
+export interface BuiltinRoleInfo {
+  key: Role
+  label: string
+  summary: string
+  permissions: string[]
+  members: number
+}
+
+export interface CustomRole {
+  id: string
+  name: string
+  description: string | null
+  permissions: string[]
+  members: number
+  created_at: string
+}
+
+export interface RoleOverview {
+  builtin: BuiltinRoleInfo[]
+  custom: CustomRole[]
+  catalog: PermissionInfo[]
+  you_can_grant_sensitive: boolean
+}
+
+/** What a person is given: a built-in role, or one of the company's custom roles. */
+export type RoleChoice = { role: Exclude<Role, 'owner'> } | { custom_role_id: string }

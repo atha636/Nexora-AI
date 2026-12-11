@@ -16,10 +16,11 @@ vi.mock('../../lib/api', () => ({
     remove: async () => ({}),
   },
 }))
-vi.mock('../../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => (r === 'manager' ? st.role !== 'employee' : true) }) }))
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ can: (r: string) => canFor(st.role)(r) }) }))
 vi.mock('../ui/Toast', () => ({ useToast: () => ({ success: () => {}, error: () => {} }) }))
 
 import SavedViews from './SavedViews'
+import { canFor } from '../../test/permissions'
 
 const base: LeadQuery = { q: '', city: '', priority: '', status: '', sort: 'created_at', order: 'desc', page: 1, page_size: 10 }
 const setup = (query = base) => {

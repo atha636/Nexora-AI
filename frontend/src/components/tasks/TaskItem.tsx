@@ -23,7 +23,7 @@ export default function TaskItem({
   const done = task.status === 'done'
   const { label, state } = dueInfo(task)
   // Mirrors the server's rule; the server is what actually enforces it.
-  const editable = can('manager') || task.created_by === user?.id || task.assigned_to === user?.id
+  const editable = can('team.view_work') || task.created_by === user?.id || task.assigned_to === user?.id
   return (
     <li className="group flex items-start gap-3 py-3">
       <button

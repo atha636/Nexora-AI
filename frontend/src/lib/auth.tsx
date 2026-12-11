@@ -15,7 +15,8 @@ interface AuthState {
   acceptInvite: (token: string, input: { full_name: string; password: string }) => Promise<void>
   logout: () => Promise<void>
   /** True when the signed-in user's role is `role` or higher. */
-  can: (role: Role) => boolean
+  /** Pass a permission ("leads.delete") to ask what someone may do; a role name only ranks them. */
+  can: (permissionOrRole: string) => boolean
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -83,7 +84,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         clearSession()
       },
-      can: (role) => (user ? ROLE_RANK[user.role] >= ROLE_RANK[role] : false),
+      can: (what) => {
+        if (!user) return false
+        if (what in ROLE_RANK) return ROLE_RANK[user.role] >= ROLE_RANK[what as Role] // a role: "at least manager"
+        return user.role === 'owner' || user.permissions.includes(what) // a permission: "may delete leads"
+      },
     }),
     [user, hasToken, isLoading, queryClient, clearSession],
   )

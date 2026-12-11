@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Link2, Moon, Sparkles, Sun, Trash2, UserPlus } from 'lucide-react'
+import { KeyRound, Link2, ShieldCheck, Moon, Sparkles, Sun, Trash2, UserPlus } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
 import { inputClass, SelectField, TextField } from '../components/ui/Field'
 import { ConfirmDialog, Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
+import RoleOptions, { choiceToValue, memberValue, useRoleOverview, valueToChoice } from '../components/roles/RoleSelect'
 import CompanyBranding from '../components/company/CompanyBranding'
 import { InviteModal, PendingInvites } from '../components/company/Invites'
 import AuditExport from '../components/security/AuditExport'
@@ -17,9 +19,8 @@ import { useTheme } from '../hooks/useTheme'
 import { accountApi, authApi, errorMessage, teamApi, type NewMemberInput } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { titleCase } from '../lib/format'
-import { type Role, type TeamMember } from '../lib/types'
+import { type RoleChoice, type TeamMember } from '../lib/types'
 
-const ASSIGNABLE: Exclude<Role, 'owner'>[] = ['admin', 'manager', 'employee']
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -169,7 +170,6 @@ function AppearanceSection() {
 }
 
 function AddMemberModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { user } = useAuth()
   const toast = useToast()
   const qc = useQueryClient()
   const empty: NewMemberInput = { full_name: '', email: '', password: '', role: 'employee' }
@@ -184,7 +184,7 @@ function AddMemberModal({ open, onClose }: { open: boolean; onClose: () => void 
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
-  const roles = user?.role === 'owner' ? ASSIGNABLE : ASSIGNABLE.filter((r) => r !== 'admin')
+  const overview = useRoleOverview()
   return (
     <Modal open={open} title="Add a teammate" onClose={onClose}>
       <form
@@ -206,12 +206,11 @@ function AddMemberModal({ open, onClose }: { open: boolean; onClose: () => void 
           value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
         />
-        <SelectField label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as NewMemberInput['role'] })}>
-          {roles.map((r) => (
-            <option key={r} value={r}>
-              {titleCase(r)}
-            </option>
-          ))}
+        <SelectField label="Role" value={choiceToValue(form.custom_role_id ? { custom_role_id: form.custom_role_id } : { role: form.role })} onChange={(e) => {
+          const c = valueToChoice(e.target.value)
+          setForm({ ...form, ...('custom_role_id' in c ? { custom_role_id: c.custom_role_id } : { role: c.role, custom_role_id: undefined }) })
+        }}>
+          <RoleOptions overview={overview.data} />
         </SelectField>
         <p className="text-xs text-slate-500">They can sign in with this password and change it under Settings. Email invites are not set up yet.</p>
         <div className="flex justify-end gap-2">
@@ -235,16 +234,17 @@ function TeamSection() {
   const [inviting, setInviting] = useState(false)
   const [removing, setRemoving] = useState<TeamMember | null>(null)
   const team = useQuery({ queryKey: ['team'], queryFn: authApi.team })
-  const manage = can('admin')
+  const manage = can('team.manage')
 
   /** Mirrors the server's rules: not yourself, not the owner, and only the owner touches admins. */
   const editable = (m: TeamMember) =>
     manage && m.id !== user?.id && m.role !== 'owner' && (m.role !== 'admin' || user?.role === 'owner')
 
   const changeRole = useMutation({
-    mutationFn: ({ id, role }: { id: string; role: Exclude<Role, 'owner'> }) => teamApi.changeRole(id, role),
+    mutationFn: ({ id, choice }: { id: string; choice: RoleChoice }) => teamApi.changeRole(id, choice),
     onSuccess: (m) => {
-      toast.success(`${m.full_name} is now ${m.role}`)
+      toast.success(`${m.full_name} is now ${m.role_label || m.role}`)
+      qc.invalidateQueries({ queryKey: ['roles'] })
       qc.invalidateQueries({ queryKey: ['team'] })
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -274,11 +274,16 @@ function TeamSection() {
       setRemoving(null)
     },
   })
-  const roles = user?.role === 'owner' ? ASSIGNABLE : ASSIGNABLE.filter((r) => r !== 'admin')
+  const overview = useRoleOverview()
 
   return (
     <Section title="Team" hint="Everyone with access to this organization.">
-      <div className="mb-3 flex flex-wrap justify-end gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+        {(can('roles.manage') || manage) && (
+          <Link to="/roles" className="mr-auto inline-flex items-center gap-1.5 text-sm text-electric hover:underline">
+            <ShieldCheck className="h-4 w-4" aria-hidden /> Roles &amp; permissions
+          </Link>
+        )}
         {manage && (
           <>
             <Button variant="outline" onClick={() => setAdding(true)}>
@@ -318,15 +323,11 @@ function TeamSection() {
                   <select
                     aria-label={`Role for ${m.full_name}`}
                     className={`${inputClass} !w-auto`}
-                    value={m.role}
+                    value={memberValue(m)}
                     disabled={changeRole.isPending}
-                    onChange={(e) => changeRole.mutate({ id: m.id, role: e.target.value as Exclude<Role, 'owner'> })}
+                    onChange={(e) => changeRole.mutate({ id: m.id, choice: valueToChoice(e.target.value) })}
                   >
-                    {roles.map((r) => (
-                      <option key={r} value={r}>
-                        {titleCase(r)}
-                      </option>
-                    ))}
+                    <RoleOptions overview={overview.data} />
                   </select>
                   <button
                     aria-label={`Reset two-factor login for ${m.full_name}`}
@@ -346,7 +347,7 @@ function TeamSection() {
                   </button>
                 </>
               ) : (
-                <span className="rounded-full bg-navy-700 px-3 py-1 text-xs text-slate-300">{titleCase(m.role)}</span>
+                <span className="rounded-full bg-navy-700 px-3 py-1 text-xs text-slate-300">{m.role_label || titleCase(m.role)}</span>
               )}
             </li>
           ))}
@@ -380,7 +381,7 @@ function TeamSection() {
 
 function AuditSection() {
   const { can } = useAuth()
-  if (!can('admin')) return null
+  if (!can('audit.export')) return null
   return (
     <Section title="Audit log" hint="Download who did what and when, for compliance or a security review.">
       <AuditExport />
