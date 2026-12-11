@@ -1,7 +1,7 @@
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.auth import Name, Password
 
@@ -25,8 +25,19 @@ class OrganizationUpdate(BaseModel):
 
 
 class RoleUpdate(BaseModel):
+    """Give a teammate a built-in role OR a custom role (exactly one of the two)."""
+
+    model_config = ConfigDict(extra="forbid")
+
     # "owner" can never be granted through the API.
-    role: Literal["admin", "manager", "employee"]
+    role: Literal["admin", "manager", "employee"] | None = None
+    custom_role_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _exactly_one(self):
+        if (self.role is None) == (self.custom_role_id is None):
+            raise ValueError("Send either role or custom_role_id")
+        return self
 
 
 class MemberRef(BaseModel):

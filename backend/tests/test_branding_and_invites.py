@@ -137,7 +137,7 @@ def test_invite_flow_end_to_end(client):
 
     info = client.get(f"/api/v1/invites/{token}")  # no login needed
     assert info.status_code == 200
-    assert info.json() == {"organization_name": "Acme", "email": "new@acme.com", "role": "manager"}
+    assert info.json() == {"organization_name": "Acme", "email": "new@acme.com", "role": "manager", "role_label": "Manager"}
 
     acc = client.post(
         f"/api/v1/invites/{token}/accept", json={"full_name": "Nina New", "password": "supersecret1"}

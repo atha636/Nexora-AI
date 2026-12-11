@@ -11,7 +11,9 @@ import re
 from PIL import Image, UnidentifiedImageError
 
 from app.db.models import Organization
-from app.schemas.auth import OrganizationOut
+from app.api.deps import AuthContext
+from app.core.permissions import ALL
+from app.schemas.auth import MeResponse, OrganizationOut
 
 MAX_LOGO_BYTES = 1024 * 1024  # 1 MB upload
 MAX_LOGO_PIXELS = 4000 * 4000
@@ -53,4 +55,18 @@ def organization_out(org: Organization) -> OrganizationOut:
         name=org.name,
         brand_color=org.brand_color,
         logo_version=int(org.logo_updated_at.timestamp()) if org.logo_updated_at else None,
+    )
+
+
+def me_response(ctx: AuthContext, org: Organization) -> MeResponse:
+    """Who the signed-in person is, what they may do, and their company's branding."""
+    perms = ALL if ctx.role == "owner" else ctx.permissions
+    return MeResponse(
+        id=ctx.user.id,
+        email=ctx.user.email,
+        full_name=ctx.user.full_name,
+        role=ctx.role,
+        role_label=ctx.role_label,
+        permissions=sorted(perms),
+        organization=organization_out(org),
     )

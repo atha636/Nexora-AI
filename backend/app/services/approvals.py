@@ -33,7 +33,7 @@ class ApprovalError(Exception):
 
 def can_decide(ctx: AuthContext, a: ApprovalRequest) -> bool:
     """Managers and above may decide. Nobody below admin may approve their own request."""
-    if a.status != "pending" or ROLE_RANK[ctx.role] < ROLE_RANK["manager"]:
+    if a.status != "pending" or not ctx.can("approvals.decide"):
         return False
     return a.requested_by != ctx.user.id or ROLE_RANK[ctx.role] >= ROLE_RANK["admin"]
 
@@ -47,7 +47,7 @@ def get_approval(db: Session, ctx: AuthContext, approval_id: uuid.UUID) -> Appro
         select(ApprovalRequest).where(ApprovalRequest.id == approval_id, ApprovalRequest.organization_id == ctx.organization_id)
     )
     # Employees only see their own requests; anything else looks like it doesn't exist.
-    if a is None or (ROLE_RANK[ctx.role] < ROLE_RANK["manager"] and a.requested_by != ctx.user.id):
+    if a is None or (not ctx.can("approvals.decide") and a.requested_by != ctx.user.id):
         raise ApprovalError(404, "Approval request not found")
     return a
 
@@ -117,7 +117,7 @@ def approve(db: Session, ctx: AuthContext, approval_id: uuid.UUID, note: str | N
     if not can_decide(ctx, a):
         if a.status != "pending":
             raise ApprovalError(409, "This request was already decided or cancelled.")
-        if ROLE_RANK[ctx.role] < ROLE_RANK["manager"]:
+        if not ctx.can("approvals.decide"):
             raise ApprovalError(403, "You don't have permission to do that")
         raise ApprovalError(403, "You can't approve your own request. Ask another manager or an admin.")
     a = _claim(db, ctx, approval_id, "approved", note)
@@ -131,7 +131,7 @@ def reject(db: Session, ctx: AuthContext, approval_id: uuid.UUID, note: str | No
     if not can_decide(ctx, a):
         if a.status != "pending":
             raise ApprovalError(409, "This request was already decided or cancelled.")
-        if ROLE_RANK[ctx.role] < ROLE_RANK["manager"]:
+        if not ctx.can("approvals.decide"):
             raise ApprovalError(403, "You don't have permission to do that")
         raise ApprovalError(403, "You can't decide your own request. Ask another manager or an admin.")
     a = _claim(db, ctx, approval_id, "rejected", note)

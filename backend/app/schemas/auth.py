@@ -72,6 +72,8 @@ class MeResponse(BaseModel):
     email: str
     full_name: str
     role: str
+    role_label: str = ""  # "Manager", or the name of the person's custom role
+    permissions: list[str] = []  # what this person may do; the UI shows or hides things from this
     organization: OrganizationOut
 
 
@@ -80,13 +82,16 @@ class TeamMemberCreate(_EmailMixin):
     password: Password
     # "owner" can't be granted through the API.
     role: Literal["admin", "manager", "employee"] = "employee"
+    custom_role_id: uuid.UUID | None = None  # when set, `role` is ignored
 
 
 class TeamMemberOut(BaseModel):
     id: uuid.UUID
     email: str
     full_name: str
-    role: str
+    role: str  # the built-in role
+    role_label: str = ""
+    custom_role_id: uuid.UUID | None = None
 
 
 class ForgotPasswordRequest(_EmailMixin):
@@ -106,12 +111,15 @@ class ResetPasswordRequest(BaseModel):
 class InviteCreate(_EmailMixin):
     # "owner" can't be granted through the API.
     role: Literal["admin", "manager", "employee"] = "employee"
+    custom_role_id: uuid.UUID | None = None  # when set, `role` is ignored: the person gets this custom role
 
 
 class InviteOut(BaseModel):
     id: uuid.UUID
     email: str
     role: str
+    role_label: str = ""
+    custom_role_id: uuid.UUID | None = None
     expires_at: datetime
     created_at: datetime
 
@@ -126,6 +134,7 @@ class InviteInfo(BaseModel):
     organization_name: str
     email: str
     role: str
+    role_label: str = ""
 
 
 class InviteAccept(BaseModel):

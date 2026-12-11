@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Profile, Sale, SalesGoal, utcnow
 from app.schemas.goal import GoalOut
-from app.services.notify import members_with_role, notify
+from app.services.notify import all_members, members_with_permission, notify
 from app.services.task_reminders import aware
 
 ON_TRACK_SHARE = 0.9  # within 10% of the pace line still counts as on track
@@ -124,11 +124,11 @@ def check_achieved(db: Session, org_id: uuid.UUID, sale: Sale) -> int:
         g.achieved_notified_at = utcnow()
         what = "revenue" if g.metric == "revenue" else "deals"
         if g.salesperson_id is None:
-            people = [m for m in members_with_role(db, org_id, "employee")]
+            people = all_members(db, org_id)
             title = f"The team reached its {month} {what} goal"
         else:
             name = db.scalar(select(Profile.full_name).where(Profile.id == g.salesperson_id)) or "A teammate"
-            people = [g.salesperson_id, *members_with_role(db, org_id, "manager")]
+            people = [g.salesperson_id, *members_with_permission(db, org_id, "goals.manage")]
             title = f"{name} reached their {month} {what} goal"
         told += notify(db, org_id, people, kind="goal.achieved", title=title, link="/goals", entity_type="goal", entity_id=g.id)
     return told

@@ -21,7 +21,7 @@ from langgraph.graph import END, START, StateGraph
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import ROLE_RANK, AuthContext, log_activity
+from app.api.deps import AuthContext, context_for, log_activity
 from app.db.tenancy import bind_tenant
 from app.db.models import (
     ApprovalRequest,
@@ -303,7 +303,7 @@ def run_in_background(session_factory, llm, execution_id: uuid.UUID, user_id: uu
         if user is None or member is None:
             return
         try:
-            run_execution(db, AuthContext(user=user, organization_id=org_id, role=member.role), llm, execution_id, interactive=False)
+            run_execution(db, context_for(db, user, member), llm, execution_id, interactive=False)
         except WorkflowError:
             pass  # already started elsewhere
         except Exception as e:  # noqa: BLE001

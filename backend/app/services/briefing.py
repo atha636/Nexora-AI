@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.analyst.engine import run_query
 from app.analyst.spec import AnalyticsQuery
-from app.api.deps import ROLE_RANK, AuthContext
+from app.api.deps import AuthContext
 from app.db.models import ApprovalRequest, Lead, Task, WorkflowExecution
 from app.services.llm import LLMClient, LLMError
 
@@ -86,11 +86,11 @@ def build_briefing(db: Session, ctx: AuthContext, language: str = "en") -> dict:
     )
 
     pending_q = select(func.count()).select_from(ApprovalRequest).where(ApprovalRequest.organization_id == org, ApprovalRequest.status == "pending")
-    if ROLE_RANK[ctx.role] < ROLE_RANK["manager"]:
+    if not ctx.can("approvals.decide"):
         pending_q = pending_q.where(ApprovalRequest.requested_by == ctx.user.id)
     pending = db.scalar(pending_q) or 0
     items.append(
-        _item("pending_approvals", t("approvals.t"), str(pending), t("approvals.mgr") if ROLE_RANK[ctx.role] >= ROLE_RANK["manager"] else t("approvals.own"), "warn" if pending else "good", "/approvals")
+        _item("pending_approvals", t("approvals.t"), str(pending), t("approvals.mgr") if ctx.can("approvals.decide") else t("approvals.own"), "warn" if pending else "good", "/approvals")
     )
 
     failed = db.scalar(

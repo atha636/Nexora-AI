@@ -6,8 +6,8 @@ import uuid
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import ROLE_RANK
-from app.db.models import ApprovalRequest, Document, Notification, OrganizationMember, WorkflowExecution, utcnow
+from app.core.permissions import builtin, clean
+from app.db.models import ApprovalRequest, Document, Notification, OrganizationMember, Role, WorkflowExecution, utcnow
 
 KEEP_PER_USER = 200  # older ones are removed so the table can't grow without bound
 
@@ -40,18 +40,34 @@ def notify(
     return n
 
 
-def members_with_role(db: Session, organization_id: uuid.UUID, minimum: str) -> list[uuid.UUID]:
-    rows = db.execute(
-        select(OrganizationMember.profile_id, OrganizationMember.role).where(OrganizationMember.organization_id == organization_id)
+def members_with_permission(db: Session, organization_id: uuid.UUID, permission: str) -> list[uuid.UUID]:
+    """Everyone in the organization who holds `permission` (owners always do), built-in or custom role."""
+    members = db.execute(
+        select(OrganizationMember.profile_id, OrganizationMember.role, OrganizationMember.custom_role_id).where(
+            OrganizationMember.organization_id == organization_id
+        )
     ).all()
-    return [pid for pid, role in rows if ROLE_RANK.get(role, 0) >= ROLE_RANK[minimum]]
+    custom = {
+        r.id: clean(r.permissions or [])
+        for r in db.scalars(select(Role).where(Role.organization_id == organization_id))
+    }
+    out = []
+    for pid, role, role_id in members:
+        perms = builtin(role) if role_id is None else custom.get(role_id, frozenset())
+        if role == "owner" or permission in perms:
+            out.append(pid)
+    return out
+
+
+def all_members(db: Session, organization_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(db.scalars(select(OrganizationMember.profile_id).where(OrganizationMember.organization_id == organization_id)))
 
 
 # ---------------------------------------------------------------- events
 def approval_requested(db: Session, a: ApprovalRequest) -> None:
     """Everyone who can decide it (managers and above), except the person who asked."""
     notify(
-        db, a.organization_id, members_with_role(db, a.organization_id, "manager"),
+        db, a.organization_id, members_with_permission(db, a.organization_id, "approvals.decide"),
         kind="approval.requested", title="Approval needed", body=a.title, link="/approvals",
         entity_type="approval", entity_id=a.id, exclude=a.requested_by,
     )
