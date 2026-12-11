@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import ROLE_RANK, AuthContext, get_auth_context, log_activity, require_role
+from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.db.models import OrganizationMember, SalesGoal
 from app.db.session import get_db
 from app.schemas.goal import GoalCreate, GoalOut, GoalUpdate
@@ -35,11 +35,11 @@ def list_goals(
     month: str | None = Query(None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
     ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db),
 ) -> list[GoalOut]:
-    return svc.goals_for_month(db, ctx.organization_id, month or svc.current_month(), can_edit=ROLE_RANK[ctx.role] >= ROLE_RANK["manager"])
+    return svc.goals_for_month(db, ctx.organization_id, month or svc.current_month(), can_edit=ctx.can("goals.manage"))
 
 
 @router.post("", response_model=GoalOut, status_code=status.HTTP_201_CREATED)
-def create_goal(body: GoalCreate, ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)) -> GoalOut:
+def create_goal(body: GoalCreate, ctx: AuthContext = Depends(require_permission("goals.manage")), db: Session = Depends(get_db)) -> GoalOut:
     if (reason := svc.can_set_for(body.month)) is not None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, reason)
     if body.salesperson_id is not None:
@@ -76,7 +76,7 @@ def create_goal(body: GoalCreate, ctx: AuthContext = Depends(require_role("manag
 
 
 @router.patch("/{goal_id}", response_model=GoalOut)
-def update_goal(goal_id: uuid.UUID, body: GoalUpdate, ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)) -> GoalOut:
+def update_goal(goal_id: uuid.UUID, body: GoalUpdate, ctx: AuthContext = Depends(require_permission("goals.manage")), db: Session = Depends(get_db)) -> GoalOut:
     goal = _get(db, ctx, goal_id)
     if (reason := svc.can_set_for(goal.month)) is not None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Goals for past months are final.")
@@ -90,7 +90,7 @@ def update_goal(goal_id: uuid.UUID, body: GoalUpdate, ctx: AuthContext = Depends
 
 
 @router.delete("/{goal_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_goal(goal_id: uuid.UUID, ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)) -> Response:
+def delete_goal(goal_id: uuid.UUID, ctx: AuthContext = Depends(require_permission("goals.manage")), db: Session = Depends(get_db)) -> Response:
     goal = _get(db, ctx, goal_id)
     log_activity(db, ctx, entity_type="goal", entity_id=goal.id, action="goal.removed", details={"month": goal.month})
     db.delete(goal)

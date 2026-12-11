@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Re
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context, log_activity, require_role
+from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.core.config import get_settings
 from app.db.models import Document, DocumentChunk
 from app.db.session import get_db, get_session_factory
@@ -135,7 +135,7 @@ def _kind_of(fetched: safe_fetch.Fetched, path: str) -> str | None:
 def add_document_from_url(
     body: FromUrlRequest,
     background_tasks: BackgroundTasks,
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("documents.manage")),
     db: Session = Depends(get_db),
     embedder: Embedder = Depends(get_embedder),
     session_factory=Depends(get_session_factory),
@@ -258,7 +258,7 @@ def get_document(
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(
     document_id: uuid.UUID,
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("documents.manage")),
     db: Session = Depends(get_db),
 ) -> Response:
     doc = _get_document(db, ctx, document_id)
@@ -274,7 +274,7 @@ def delete_document(
 def reindex_document(
     document_id: uuid.UUID,
     background_tasks: BackgroundTasks,
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("documents.manage")),
     db: Session = Depends(get_db),
     embedder: Embedder = Depends(get_embedder),
     session_factory=Depends(get_session_factory),

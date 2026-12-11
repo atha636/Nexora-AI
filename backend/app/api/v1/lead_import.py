@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, require_role
+from app.api.deps import AuthContext, require_permission
 from app.core.config import get_settings
 from app.core.ratelimit import rate_limit
 from app.db.session import get_db
@@ -34,7 +34,7 @@ def _load(file: UploadFile, mapping_json: str):
 
 
 @router.get("/template.csv")
-def template(_: AuthContext = Depends(require_role("manager"))) -> Response:
+def template(_: AuthContext = Depends(require_permission("leads.import"))) -> Response:
     return Response(
         "﻿" + svc.TEMPLATE_CSV,
         media_type="text/csv; charset=utf-8",
@@ -46,7 +46,7 @@ def template(_: AuthContext = Depends(require_role("manager"))) -> Response:
 def preview(
     file: UploadFile = File(...),
     mapping: str = Form(""),
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("leads.import")),
     db: Session = Depends(get_db),
 ) -> ImportPreview:
     """Reads the file and shows what an import would do. Nothing is saved."""
@@ -74,7 +74,7 @@ def import_leads(
     file: UploadFile = File(...),
     mapping: str = Form(""),
     on_duplicate: Literal["skip", "import"] = Form("skip"),
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("leads.import")),
     db: Session = Depends(get_db),
 ) -> ImportResult:
     """Imports the valid rows. The file is read and checked again here, whatever the preview said."""

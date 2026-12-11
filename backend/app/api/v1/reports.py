@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context, log_activity, require_role
+from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.core.ratelimit import rate_limit
 from app.db.models import Lead, Organization, Profile, Sale, Task
 from app.schemas.report import PeriodFigures, ReportSummary, TaskFigures
@@ -101,7 +101,7 @@ def export_leads(
     status: Literal["new", "contacted", "qualified", "won", "lost"] | None = None,
     priority: Literal["low", "medium", "high"] | None = None,
     city: str | None = Query(None, max_length=80),
-    ctx: AuthContext = Depends(require_role("manager")),  # leads hold personal contact details
+    ctx: AuthContext = Depends(require_permission("reports.export")),  # leads hold personal contact details
     db: Session = Depends(get_db),
 ) -> Response:
     q = (
@@ -131,7 +131,7 @@ def export_leads(
 @router.get("/sales.csv", dependencies=[Depends(rate_limit("export", 10))])
 def export_sales(
     months: int = Months,
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("reports.export")),
     db: Session = Depends(get_db),
 ) -> Response:
     rows = db.execute(

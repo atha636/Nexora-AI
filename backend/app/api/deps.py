@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
-from app.db.models import ActivityLog, OrganizationMember, Profile
+from app.core.permissions import ROLE_LABELS, builtin, clean
+from app.db.models import ActivityLog, OrganizationMember, Profile, Role
 from app.db.session import get_db
 from app.db.tenancy import bind_tenant
 
@@ -26,7 +27,40 @@ class AuthContext:
 
     user: Profile
     organization_id: uuid.UUID
-    role: str
+    role: str  # the built-in role (rank); someone on a custom role is "employee" here
+    permissions: frozenset[str] = frozenset()
+    role_label: str = ""  # what to show people: "Manager", or the custom role's name
+    custom_role_id: uuid.UUID | None = None
+
+    def can(self, permission: str) -> bool:
+        """The one question every permission check asks. The owner always holds everything."""
+        return self.role == "owner" or permission in self.permissions
+
+
+def effective_permissions(db: Session, membership: OrganizationMember) -> tuple[frozenset[str], str]:
+    """(permissions, label) for one membership. Must run after bind_tenant (roles are a tenant table).
+
+    The owner is fixed. A custom role whose row is missing grants nothing (fail-closed)."""
+    if membership.role == "owner" or membership.custom_role_id is None:
+        return builtin(membership.role), ROLE_LABELS.get(membership.role, membership.role.title())
+    role = db.scalar(
+        select(Role).where(Role.id == membership.custom_role_id, Role.organization_id == membership.organization_id)
+    )
+    if role is None:
+        return frozenset(), ROLE_LABELS["employee"]
+    return clean(role.permissions or []), role.name
+
+
+def context_for(db: Session, user: Profile, membership: OrganizationMember) -> AuthContext:
+    perms, label = effective_permissions(db, membership)
+    return AuthContext(
+        user=user,
+        organization_id=membership.organization_id,
+        role=membership.role,
+        permissions=perms,
+        role_label=label,
+        custom_role_id=membership.custom_role_id,
+    )
 
 
 def _unauthorized() -> HTTPException:
@@ -63,7 +97,7 @@ def get_auth_context(
     if membership is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "No organization membership")
     bind_tenant(db, membership.organization_id)
-    return AuthContext(user=user, organization_id=membership.organization_id, role=membership.role)
+    return context_for(db, user, membership)
 
 
 def require_role(minimum: str):
@@ -71,6 +105,17 @@ def require_role(minimum: str):
 
     def checker(ctx: AuthContext = Depends(get_auth_context)) -> AuthContext:
         if ROLE_RANK[ctx.role] < ROLE_RANK[minimum]:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You don't have permission to do that")
+        return ctx
+
+    return checker
+
+
+def require_permission(permission: str):
+    """Dependency factory: `Depends(require_permission("leads.delete"))`. Checked in the backend on every call."""
+
+    def checker(ctx: AuthContext = Depends(get_auth_context)) -> AuthContext:
+        if not ctx.can(permission):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "You don't have permission to do that")
         return ctx
 

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import ROLE_RANK, AuthContext, get_auth_context
+from app.api.deps import AuthContext, get_auth_context
 from app.db.models import SavedView
 from app.db.session import get_db
 from app.schemas.saved_view import ViewCreate, ViewOut, ViewUpdate
@@ -17,7 +17,7 @@ MAX_PERSONAL_VIEWS = 20
 
 
 def _is_manager(ctx: AuthContext) -> bool:
-    return ROLE_RANK[ctx.role] >= ROLE_RANK["manager"]
+    return ctx.can("team.view_work")
 
 
 def _out(v: SavedView, ctx: AuthContext) -> ViewOut:

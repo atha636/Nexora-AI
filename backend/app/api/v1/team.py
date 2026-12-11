@@ -2,15 +2,44 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context, log_activity, require_role
+from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.core.security import hash_password
-from app.db.models import BackupCode, Lead, OrganizationMember, Profile
+from app.db.models import BackupCode, Lead, OrganizationMember, Profile, Role
 from app.db.session import get_db
 from app.schemas.account import RoleUpdate
 from app.schemas.auth import TeamMemberCreate, TeamMemberOut
+from app.core.permissions import ALL, ROLE_LABELS, builtin, clean
+from app.services import roles as rules
 import uuid
 
 router = APIRouter(prefix="/team", tags=["team"])
+
+
+def _label(member_role: str, custom: Role | None) -> str:
+    return custom.name if custom else ROLE_LABELS.get(member_role, member_role.title())
+
+
+def _out(user: Profile, role: str, custom: Role | None) -> TeamMemberOut:
+    return TeamMemberOut(
+        id=user.id, email=user.email, full_name=user.full_name, role=role,
+        role_label=_label(role, custom), custom_role_id=custom.id if custom else None,
+    )
+
+
+def _resolve_assignment(
+    db: Session, ctx: AuthContext, role: str | None, custom_role_id: uuid.UUID | None
+) -> tuple[str, Role | None]:
+    """(built-in role to store, custom role or None) for an assignment, after the escalation rules."""
+    if custom_role_id is not None:
+        custom = rules.get_role(db, ctx, custom_role_id)
+        rules.check_can_grant(ctx, clean(custom.permissions or []))
+        return "employee", custom
+    if role == "admin" and ctx.role != "owner":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can make someone an admin")
+    base = role or "employee"
+    if not builtin(base) <= (ALL if ctx.role == "owner" else ctx.permissions):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't give someone more access than you have")
+    return base, None
 
 
 @router.get("", response_model=list[TeamMemberOut])
@@ -18,25 +47,25 @@ def list_team(
     ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)
 ) -> list[TeamMemberOut]:
     rows = db.execute(
-        select(Profile, OrganizationMember.role)
+        select(Profile, OrganizationMember.role, Role)
         .join(OrganizationMember, OrganizationMember.profile_id == Profile.id)
+        .join(Role, Role.id == OrganizationMember.custom_role_id, isouter=True)
         .where(OrganizationMember.organization_id == ctx.organization_id)
         .order_by(Profile.full_name)
     ).all()
-    return [
-        TeamMemberOut(id=p.id, email=p.email, full_name=p.full_name, role=role) for p, role in rows
-    ]
+    return [_out(p, role, custom) for p, role, custom in rows]
 
 
 @router.post("", response_model=TeamMemberOut, status_code=status.HTTP_201_CREATED)
 def add_member(
     body: TeamMemberCreate,
-    ctx: AuthContext = Depends(require_role("admin")),
+    ctx: AuthContext = Depends(require_permission("team.manage")),
     db: Session = Depends(get_db),
 ) -> TeamMemberOut:
     """Admins and owners add teammates with a temporary password (email invites come later)."""
     if db.scalar(select(Profile).where(Profile.email == body.email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
+    base, custom = _resolve_assignment(db, ctx, body.role, body.custom_role_id)
     user = Profile(
         email=body.email,
         full_name=body.full_name,
@@ -44,17 +73,21 @@ def add_member(
     )
     db.add(user)
     db.flush()
-    db.add(OrganizationMember(organization_id=ctx.organization_id, profile_id=user.id, role=body.role))
+    db.add(
+        OrganizationMember(
+            organization_id=ctx.organization_id, profile_id=user.id, role=base, custom_role_id=custom.id if custom else None
+        )
+    )
     log_activity(
         db,
         ctx,
         entity_type="member",
         entity_id=user.id,
         action="member.added",
-        details={"role": body.role},
+        details={"role": _label(base, custom)},
     )
     db.commit()
-    return TeamMemberOut(id=user.id, email=user.email, full_name=user.full_name, role=body.role)
+    return _out(user, base, custom)
 
 
 def _target(db: Session, ctx: AuthContext, profile_id: uuid.UUID) -> OrganizationMember:
@@ -76,6 +109,7 @@ def _target(db: Session, ctx: AuthContext, profile_id: uuid.UUID) -> Organizatio
         raise HTTPException(status.HTTP_403_FORBIDDEN, "The owner's access can't be changed")
     if m.role == "admin" and ctx.role != "owner":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can change an admin")
+    rules.check_can_change_member(db, ctx, m)  # nobody changes someone with more access than their own
     return m
 
 
@@ -83,27 +117,26 @@ def _target(db: Session, ctx: AuthContext, profile_id: uuid.UUID) -> Organizatio
 def change_role(
     profile_id: uuid.UUID,
     body: RoleUpdate,
-    ctx: AuthContext = Depends(require_role("admin")),
+    ctx: AuthContext = Depends(require_permission("team.manage")),
     db: Session = Depends(get_db),
 ) -> TeamMemberOut:
     m = _target(db, ctx, profile_id)
-    if body.role == "admin" and ctx.role != "owner":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can make someone an admin")
-    before = m.role
-    m.role = body.role
+    base, custom = _resolve_assignment(db, ctx, body.role, body.custom_role_id)
+    before = (db.get(Role, m.custom_role_id).name if m.custom_role_id and db.get(Role, m.custom_role_id) else ROLE_LABELS.get(m.role, m.role))
+    m.role = base
+    m.custom_role_id = custom.id if custom else None
     log_activity(
         db, ctx, entity_type="member", entity_id=profile_id, action="member.role_changed",
-        details={"from": before, "to": body.role},
+        details={"from": before, "to": _label(base, custom)},
     )
     db.commit()
-    user = db.get(Profile, profile_id)
-    return TeamMemberOut(id=user.id, email=user.email, full_name=user.full_name, role=m.role)
+    return _out(db.get(Profile, profile_id), base, custom)
 
 
 @router.delete("/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_member(
     profile_id: uuid.UUID,
-    ctx: AuthContext = Depends(require_role("admin")),
+    ctx: AuthContext = Depends(require_permission("team.manage")),
     db: Session = Depends(get_db),
 ) -> None:
     """Takes the person out of the organization. Their leads become unassigned; history is kept."""
@@ -121,7 +154,7 @@ def remove_member(
 @router.post("/{profile_id}/reset-2fa", status_code=status.HTTP_204_NO_CONTENT)
 def reset_two_factor(
     profile_id: uuid.UUID,
-    ctx: AuthContext = Depends(require_role("admin")),
+    ctx: AuthContext = Depends(require_permission("team.manage")),
     db: Session = Depends(get_db),
 ) -> None:
     """For someone who lost their phone AND their backup codes: turns their two-factor off so they can sign in

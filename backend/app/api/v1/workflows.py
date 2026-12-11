@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.ratelimit import rate_limit
-from app.api.deps import AuthContext, get_auth_context, log_activity, require_role
+from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.db.models import Lead, Profile, Workflow, WorkflowExecution
 from app.db.session import get_db
 from app.schemas.workflow import (
@@ -93,7 +93,7 @@ def read_execution(execution_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_
 @router.post("/executions/{execution_id}/run", response_model=ExecutionOut, dependencies=[Depends(rate_limit("wf_start", 10))])
 def run_queued(
     execution_id: uuid.UUID,
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("workflows.run")),
     db: Session = Depends(get_db),
     llm: ChatLLM = Depends(get_chat_llm),
 ) -> ExecutionOut:
@@ -104,7 +104,7 @@ def run_queued(
 @router.post("/executions/{execution_id}/retry", response_model=ExecutionOut, dependencies=[Depends(rate_limit("wf_retry", 10))])
 def retry(
     execution_id: uuid.UUID,
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("workflows.run")),
     db: Session = Depends(get_db),
     llm: ChatLLM = Depends(get_chat_llm),
 ) -> ExecutionOut:
@@ -113,7 +113,7 @@ def retry(
 
 
 @router.post("/executions/{execution_id}/cancel", response_model=ExecutionOut)
-def cancel(execution_id: uuid.UUID, ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)) -> ExecutionOut:
+def cancel(execution_id: uuid.UUID, ctx: AuthContext = Depends(require_permission("workflows.run")), db: Session = Depends(get_db)) -> ExecutionOut:
     return execution_out(db, _wrap(svc.cancel_execution, db, ctx, execution_id))
 
 
@@ -133,7 +133,7 @@ def list_templates(ctx: AuthContext = Depends(get_auth_context)) -> list[Workflo
 
 @router.post("/templates/{template_id}", response_model=WorkflowOut, status_code=status.HTTP_201_CREATED)
 def use_template(
-    template_id: str, body: UseTemplateRequest, ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)
+    template_id: str, body: UseTemplateRequest, ctx: AuthContext = Depends(require_permission("workflows.manage")), db: Session = Depends(get_db)
 ) -> WorkflowOut:
     """Creates a real workflow from a template. Goes through the same validated schema as a hand-built
     one, so a template can never create anything a person couldn't also build in the editor."""
@@ -161,7 +161,7 @@ def list_workflows(ctx: AuthContext = Depends(get_auth_context), db: Session = D
 
 
 @router.post("", response_model=WorkflowOut, status_code=status.HTTP_201_CREATED)
-def create(body: WorkflowCreate, ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)) -> WorkflowOut:
+def create(body: WorkflowCreate, ctx: AuthContext = Depends(require_permission("workflows.manage")), db: Session = Depends(get_db)) -> WorkflowOut:
     w = Workflow(
         organization_id=ctx.organization_id, created_by=ctx.user.id, name=body.name, description=body.description,
         trigger_type=body.trigger_type, is_active=body.is_active,
@@ -181,7 +181,7 @@ def read(workflow_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_context), d
 
 
 @router.patch("/{workflow_id}", response_model=WorkflowOut)
-def update(workflow_id: uuid.UUID, body: WorkflowUpdate, ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)) -> WorkflowOut:
+def update(workflow_id: uuid.UUID, body: WorkflowUpdate, ctx: AuthContext = Depends(require_permission("workflows.manage")), db: Session = Depends(get_db)) -> WorkflowOut:
     w = _get(db, ctx, workflow_id)
     data = body.model_dump(exclude_unset=True, exclude_none=False)
     if not data:
@@ -200,7 +200,7 @@ def update(workflow_id: uuid.UUID, body: WorkflowUpdate, ctx: AuthContext = Depe
 
 
 @router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete(workflow_id: uuid.UUID, ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)) -> Response:
+def delete(workflow_id: uuid.UUID, ctx: AuthContext = Depends(require_permission("workflows.manage")), db: Session = Depends(get_db)) -> Response:
     w = _get(db, ctx, workflow_id)
     busy = db.scalar(
         select(func.count()).select_from(WorkflowExecution).where(
@@ -219,7 +219,7 @@ def delete(workflow_id: uuid.UUID, ctx: AuthContext = Depends(require_role("admi
 def execute(
     workflow_id: uuid.UUID,
     body: ExecuteRequest,
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("workflows.run")),
     db: Session = Depends(get_db),
     llm: ChatLLM = Depends(get_chat_llm),
 ) -> ExecutionOut:

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import ROLE_RANK, AuthContext, get_auth_context
+from app.api.deps import AuthContext, get_auth_context
 from app.db.models import ApprovalRequest, Profile
 from app.db.session import get_db
 from app.schemas.email import ApprovalList, ApprovalOut, DecisionNote
@@ -44,7 +44,7 @@ def list_approvals(
     db: Session = Depends(get_db),
 ) -> ApprovalList:
     base = select(ApprovalRequest).where(ApprovalRequest.organization_id == ctx.organization_id)
-    if ROLE_RANK[ctx.role] < ROLE_RANK["manager"]:
+    if not ctx.can("approvals.decide"):
         base = base.where(ApprovalRequest.requested_by == ctx.user.id)  # employees: their own requests only
     pending = db.scalar(select(func.count()).select_from(base.where(ApprovalRequest.status == "pending").subquery())) or 0
     q = base

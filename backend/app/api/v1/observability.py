@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import ROLE_RANK, AuthContext, get_auth_context, log_activity, require_role
+from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.api.v1.reports import csv_cell
 from app.core.ratelimit import rate_limit
 from app.db.models import ActivityLog, AgentRun, Profile, ToolExecution, utcnow
@@ -45,7 +45,7 @@ def list_runs(
     run_status: str | None = Query(None, alias="status", pattern="^(running|completed|failed)$"),
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("observability.view")),
     db: Session = Depends(get_db),
 ) -> RunList:
     sweep_stuck_runs(db, ctx.organization_id)  # so interrupted runs show as failed, not "running" forever
@@ -71,7 +71,7 @@ def run_trace(run_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_context), d
         .join(Profile, Profile.id == AgentRun.user_id, isouter=True)
         .where(AgentRun.id == run_id, AgentRun.organization_id == ctx.organization_id)
     ).first()
-    if row is None or (row[0].user_id != ctx.user.id and ROLE_RANK[ctx.role] < ROLE_RANK["manager"]):
+    if row is None or (row[0].user_id != ctx.user.id and not ctx.can("team.view_work")):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
     run, name = row
     tools = db.scalars(select(ToolExecution).where(ToolExecution.run_id == run.id).order_by(ToolExecution.sequence)).all()
@@ -89,7 +89,7 @@ def run_trace(run_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_context), d
 
 @router.get("/observability/stats", response_model=ObservabilityStats)
 def stats(
-    days: int = Query(7, ge=1, le=90), ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)
+    days: int = Query(7, ge=1, le=90), ctx: AuthContext = Depends(require_permission("observability.view")), db: Session = Depends(get_db)
 ) -> ObservabilityStats:
     since = utcnow() - timedelta(days=days)
     runs = db.scalars(select(AgentRun).where(AgentRun.organization_id == ctx.organization_id, AgentRun.started_at >= since)).all()
@@ -126,7 +126,7 @@ def activity(
     action: str | None = Query(None, max_length=60, description="Prefix filter, e.g. 'approval'"),
     limit: int = Query(30, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("observability.view")),
     db: Session = Depends(get_db),
 ) -> ActivityPage:
     where = [ActivityLog.organization_id == ctx.organization_id]
@@ -160,7 +160,7 @@ def export_audit_log(
     since: date | None = Query(None, description="First day to include (UTC). Default: 90 days ago"),
     until: date | None = Query(None, description="Last day to include (UTC). Default: today"),
     action: str | None = Query(None, max_length=60, description="Prefix filter, e.g. 'auth'"),
-    ctx: AuthContext = Depends(require_role("admin")),
+    ctx: AuthContext = Depends(require_permission("audit.export")),
     db: Session = Depends(get_db),
 ) -> Response:
     """The organization's audit trail as a CSV (admins and owners). Oldest first, capped at 50,000 rows.

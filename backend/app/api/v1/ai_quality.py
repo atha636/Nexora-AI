@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.agent.service import ConversationNotFound, get_conversation
-from app.api.deps import AuthContext, get_auth_context, require_role
+from app.api.deps import AuthContext, get_auth_context, require_permission
 from app.db.models import AgentRun, AnswerFeedback, Message, Profile, ToolExecution, utcnow
 from app.db.session import get_db
 from app.schemas.ai_quality import (
@@ -93,7 +93,7 @@ def _percentile(sorted_values: list[int], p: float) -> int | None:
 
 @router.get("/ai-quality/overview", response_model=QualityOverview)
 def overview(
-    days: int = Query(30, ge=1, le=90), ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)
+    days: int = Query(30, ge=1, le=90), ctx: AuthContext = Depends(require_permission("observability.view")), db: Session = Depends(get_db)
 ) -> QualityOverview:
     org = ctx.organization_id
     since = utcnow() - timedelta(days=days)

@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context, log_activity, require_role
+from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.db.models import ActivityLog, Lead, LeadNote, OrganizationMember, Profile, Task, utcnow
 from app.db.session import get_db, get_session_factory
 from app.schemas.lead import (
@@ -175,7 +175,7 @@ def create_lead(
 @router.post("/bulk-delete")
 def bulk_delete(
     body: BulkDelete,
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("leads.delete")),
     db: Session = Depends(get_db),
 ) -> dict:
     ids = db.scalars(
@@ -262,7 +262,7 @@ def update_lead(
 @router.delete("/{lead_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_lead(
     lead_id: uuid.UUID,
-    ctx: AuthContext = Depends(require_role("manager")),
+    ctx: AuthContext = Depends(require_permission("leads.delete")),
     db: Session = Depends(get_db),
 ) -> Response:
     lead = _get_lead(db, ctx, lead_id)

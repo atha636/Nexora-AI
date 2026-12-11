@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.service import AgentFailure, ConversationNotFound, get_conversation, run_chat
 from app.core.ratelimit import rate_limit
-from app.api.deps import ROLE_RANK, AuthContext, get_auth_context
+from app.api.deps import AuthContext, get_auth_context
 from app.db.models import AgentRun, AnswerFeedback, Conversation, Message, ToolExecution
 from app.db.session import get_db
 from app.schemas.agent import (
@@ -123,7 +123,7 @@ def read_run(run_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_context), db
     """One agent run with its tool timeline. You can see your own runs; managers and above can
     see everyone's in their organization."""
     run = db.scalar(select(AgentRun).where(AgentRun.id == run_id, AgentRun.organization_id == ctx.organization_id))
-    if run is None or (run.user_id != ctx.user.id and ROLE_RANK[ctx.role] < ROLE_RANK["manager"]):
+    if run is None or (run.user_id != ctx.user.id and not ctx.can("team.view_work")):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
     tools = db.scalars(select(ToolExecution).where(ToolExecution.run_id == run.id).order_by(ToolExecution.sequence)).all()
     return RunOut(

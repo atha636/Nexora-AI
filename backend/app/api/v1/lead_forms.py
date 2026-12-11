@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, log_activity, require_role
+from app.api.deps import AuthContext, log_activity, require_permission
 from app.db.models import Lead, LeadForm, OrganizationMember
 from app.db.session import get_db
 from app.schemas.lead_form import LeadFormCreate, LeadFormOut, LeadFormUpdate
@@ -45,13 +45,13 @@ def _out(db: Session, form: LeadForm) -> LeadFormOut:
 
 
 @router.get("", response_model=list[LeadFormOut])
-def list_forms(ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)):
+def list_forms(ctx: AuthContext = Depends(require_permission("forms.manage")), db: Session = Depends(get_db)):
     forms = db.scalars(select(LeadForm).where(LeadForm.organization_id == ctx.organization_id).order_by(LeadForm.created_at)).all()
     return [_out(db, f) for f in forms]
 
 
 @router.post("", response_model=LeadFormOut, status_code=201)
-def create_form(body: LeadFormCreate, ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)):
+def create_form(body: LeadFormCreate, ctx: AuthContext = Depends(require_permission("forms.manage")), db: Session = Depends(get_db)):
     have = db.scalar(select(func.count()).select_from(LeadForm).where(LeadForm.organization_id == ctx.organization_id)) or 0
     if have >= MAX_FORMS_PER_ORG:
         raise HTTPException(409, f"You can have up to {MAX_FORMS_PER_ORG} forms. Delete one first.")
@@ -66,7 +66,7 @@ def create_form(body: LeadFormCreate, ctx: AuthContext = Depends(require_role("m
 
 
 @router.patch("/{form_id}", response_model=LeadFormOut)
-def update_form(form_id: uuid.UUID, body: LeadFormUpdate, ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)):
+def update_form(form_id: uuid.UUID, body: LeadFormUpdate, ctx: AuthContext = Depends(require_permission("forms.manage")), db: Session = Depends(get_db)):
     form = _get(db, ctx, form_id)
     data = body.model_dump(exclude_unset=True)
     for required in ("name", "title", "success_message", "default_priority", "is_active"):
@@ -83,7 +83,7 @@ def update_form(form_id: uuid.UUID, body: LeadFormUpdate, ctx: AuthContext = Dep
 
 
 @router.post("/{form_id}/rotate", response_model=LeadFormOut)
-def rotate_link(form_id: uuid.UUID, ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)):
+def rotate_link(form_id: uuid.UUID, ctx: AuthContext = Depends(require_permission("forms.manage")), db: Session = Depends(get_db)):
     """Makes a new link; the old one stops working at once (use it if a link ends up somewhere it shouldn't)."""
     form = _get(db, ctx, form_id)
     form.slug = new_slug()
@@ -94,7 +94,7 @@ def rotate_link(form_id: uuid.UUID, ctx: AuthContext = Depends(require_role("man
 
 
 @router.delete("/{form_id}", status_code=204)
-def delete_form(form_id: uuid.UUID, ctx: AuthContext = Depends(require_role("manager")), db: Session = Depends(get_db)):
+def delete_form(form_id: uuid.UUID, ctx: AuthContext = Depends(require_permission("forms.manage")), db: Session = Depends(get_db)):
     form = _get(db, ctx, form_id)
     db.execute(update(Lead).where(Lead.form_id == form.id).values(form_id=None))  # explicit, so SQLite behaves like Postgres
     log_activity(db, ctx, entity_type="lead_form", action="lead_form.deleted", details={"name": form.name})

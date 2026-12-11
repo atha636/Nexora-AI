@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import ROLE_RANK, AuthContext, get_auth_context, log_activity
+from app.api.deps import AuthContext, get_auth_context, log_activity
 from app.db.models import Lead, OrganizationMember, Profile, Task, utcnow
 from app.db.session import get_db
 from app.schemas.task import TaskCreate, TaskList, TaskOut, TaskSummary, TaskUpdate
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
 def _is_manager(ctx: AuthContext) -> bool:
-    return ROLE_RANK[ctx.role] >= ROLE_RANK["manager"]
+    return ctx.can("team.view_work")
 
 
 def _out(db: Session, t: Task) -> TaskOut:

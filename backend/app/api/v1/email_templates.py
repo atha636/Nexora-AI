@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.agent.service import _org_name
-from app.api.deps import ROLE_RANK, AuthContext, get_auth_context, log_activity
+from app.api.deps import AuthContext, get_auth_context, log_activity
 from app.core.ratelimit import rate_limit
 from app.db.models import EmailTemplate, Lead, Profile
 from app.db.session import get_db
@@ -24,7 +24,7 @@ MAX_TEMPLATES = 50
 
 
 def _is_manager(ctx: AuthContext) -> bool:
-    return ROLE_RANK[ctx.role] >= ROLE_RANK["manager"]
+    return ctx.can("team.view_work")
 
 
 def get_template(db: Session, ctx: AuthContext, template_id: uuid.UUID) -> EmailTemplate:

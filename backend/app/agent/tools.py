@@ -339,7 +339,7 @@ def query_analytics(tc: ToolContext, a: AnalyticsQuery) -> ToolResult:
 
 def _my_draft(tc: ToolContext, draft_id: uuid.UUID) -> EmailDraft | None:
     q = select(EmailDraft).where(EmailDraft.id == draft_id, EmailDraft.organization_id == tc.auth.organization_id)
-    if ROLE_RANK[tc.auth.role] < ROLE_RANK["manager"]:
+    if not tc.auth.can("team.view_work"):
         q = q.where(EmailDraft.created_by == tc.auth.user.id)
     return tc.db.scalar(q)
 

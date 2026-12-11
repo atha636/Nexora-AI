@@ -5,25 +5,19 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context, log_activity, require_role
+from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.core.security import hash_password, verify_password
 from app.db.models import Organization
 from app.db.session import get_db
 from app.schemas.account import OrganizationUpdate, PasswordChange, ProfileUpdate
 from app.schemas.auth import MeResponse
-from app.services.branding import MAX_LOGO_BYTES, LogoError, clean_logo, organization_out
+from app.services.branding import MAX_LOGO_BYTES, LogoError, clean_logo, me_response
 
 router = APIRouter(prefix="/account", tags=["account"])
 
 
 def _me(ctx: AuthContext, org: Organization) -> MeResponse:
-    return MeResponse(
-        id=ctx.user.id,
-        email=ctx.user.email,
-        full_name=ctx.user.full_name,
-        role=ctx.role,
-        organization=organization_out(org),
-    )
+    return me_response(ctx, org)
 
 
 @router.patch("/profile", response_model=MeResponse)
@@ -49,7 +43,7 @@ def change_password(
 
 @router.patch("/organization", response_model=MeResponse)
 def update_organization(
-    body: OrganizationUpdate, ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)
+    body: OrganizationUpdate, ctx: AuthContext = Depends(require_permission("settings.manage")), db: Session = Depends(get_db)
 ) -> MeResponse:
     org = db.get(Organization, ctx.organization_id)
     changed: dict = {}
@@ -84,7 +78,7 @@ def get_logo(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends
 @router.put("/organization/logo", response_model=MeResponse)
 async def upload_logo(
     file: UploadFile = File(...),
-    ctx: AuthContext = Depends(require_role("admin")),
+    ctx: AuthContext = Depends(require_permission("settings.manage")),
     db: Session = Depends(get_db),
 ) -> MeResponse:
     raw = await file.read(MAX_LOGO_BYTES + 1)  # never read more than the limit plus one byte
@@ -101,7 +95,7 @@ async def upload_logo(
 
 
 @router.delete("/organization/logo", response_model=MeResponse)
-def remove_logo(ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)) -> MeResponse:
+def remove_logo(ctx: AuthContext = Depends(require_permission("settings.manage")), db: Session = Depends(get_db)) -> MeResponse:
     org = db.get(Organization, ctx.organization_id)
     org.logo_data = None
     org.logo_updated_at = None

@@ -21,7 +21,7 @@ from app.core.security import (
 )
 from app.db.models import ActivityLog, Organization, OrganizationMember, Profile
 from app.db.session import get_db
-from app.services.branding import organization_out
+from app.services.branding import me_response
 from app.services.email_provider import EmailSendError, get_email_provider
 from app.schemas.auth import (
     ForgotPasswordRequest,
@@ -89,13 +89,7 @@ def logout(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(g
 @router.get("/me", response_model=MeResponse)
 def me(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> MeResponse:
     org = db.get(Organization, ctx.organization_id)
-    return MeResponse(
-        id=ctx.user.id,
-        email=ctx.user.email,
-        full_name=ctx.user.full_name,
-        role=ctx.role,
-        organization=organization_out(org),
-    )
+    return me_response(ctx, org)
 
 
 GENERIC_RESET_MESSAGE = "If an account exists for that email, a password reset link has been sent."

@@ -16,11 +16,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, log_activity, require_role
+from app.api.deps import AuthContext, log_activity, require_permission
 from app.core.config import get_settings
 from app.core.ratelimit import rate_limit
 from app.core.security import create_access_token, hash_password
-from app.db.models import ActivityLog, Invitation, Organization, OrganizationMember, Profile
+from app.core.permissions import ROLE_LABELS, clean
+from app.db.models import ActivityLog, Invitation, Organization, OrganizationMember, Profile, Role
+from app.services import roles as rules
 from app.db.session import get_db
 from app.db.tenancy import bind_invite_hash, bind_tenant
 from app.schemas.auth import (
@@ -47,12 +49,23 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)  # SQLite returns naive datetimes
 
 
-def _out(i: Invitation) -> InviteOut:
-    return InviteOut(id=i.id, email=i.email, role=i.role, expires_at=i.expires_at, created_at=i.created_at)
+def _label(db: Session, i: Invitation) -> str:
+    if i.custom_role_id:
+        r = db.get(Role, i.custom_role_id)
+        if r:
+            return r.name
+    return ROLE_LABELS.get(i.role, i.role.title())
+
+
+def _out(db: Session, i: Invitation) -> InviteOut:
+    return InviteOut(
+        id=i.id, email=i.email, role=i.role, role_label=_label(db, i), custom_role_id=i.custom_role_id,
+        expires_at=i.expires_at, created_at=i.created_at,
+    )
 
 
 @team_router.get("", response_model=list[InviteOut])
-def list_invites(ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)) -> list[InviteOut]:
+def list_invites(ctx: AuthContext = Depends(require_permission("team.manage")), db: Session = Depends(get_db)) -> list[InviteOut]:
     """Invitations still waiting: not used, not cancelled, not expired."""
     now = datetime.now(timezone.utc)
     rows = db.scalars(
@@ -64,7 +77,7 @@ def list_invites(ctx: AuthContext = Depends(require_role("admin")), db: Session 
         )
         .order_by(Invitation.created_at.desc())
     ).all()
-    return [_out(i) for i in rows if _aware(i.expires_at) > now]
+    return [_out(db, i) for i in rows if _aware(i.expires_at) > now]
 
 
 @team_router.post(
@@ -74,9 +87,13 @@ def list_invites(ctx: AuthContext = Depends(require_role("admin")), db: Session 
     dependencies=[Depends(rate_limit("invite_create", 30))],
 )
 def create_invite(
-    body: InviteCreate, ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)
+    body: InviteCreate, ctx: AuthContext = Depends(require_permission("team.manage")), db: Session = Depends(get_db)
 ) -> InviteCreated:
-    if body.role == "admin" and ctx.role != "owner":
+    custom = None
+    if body.custom_role_id is not None:
+        custom = rules.get_role(db, ctx, body.custom_role_id)
+        rules.check_can_grant(ctx, clean(custom.permissions or []))
+    elif body.role == "admin" and ctx.role != "owner":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can invite an admin")
     if db.scalar(select(Profile).where(Profile.email == body.email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
@@ -97,7 +114,8 @@ def create_invite(
     inv = Invitation(
         organization_id=ctx.organization_id,
         email=body.email,
-        role=body.role,
+        role="employee" if custom else body.role,
+        custom_role_id=custom.id if custom else None,
         token_hash=_hash(token),
         invited_by=ctx.user.id,
         expires_at=now + timedelta(days=INVITE_DAYS),
@@ -105,16 +123,17 @@ def create_invite(
     db.add(inv)
     db.flush()
     log_activity(
-        db, ctx, entity_type="invitation", entity_id=inv.id, action="invite.created", details={"role": body.role}
+        db, ctx, entity_type="invitation", entity_id=inv.id, action="invite.created",
+        details={"role": custom.name if custom else body.role},
     )
     db.commit()
     link = f"{get_settings().frontend_url.rstrip('/')}/invite/{token}"
-    return InviteCreated(**_out(inv).model_dump(), link=link)
+    return InviteCreated(**_out(db, inv).model_dump(), link=link)
 
 
 @team_router.delete("/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
 def revoke_invite(
-    invite_id: uuid.UUID, ctx: AuthContext = Depends(require_role("admin")), db: Session = Depends(get_db)
+    invite_id: uuid.UUID, ctx: AuthContext = Depends(require_permission("team.manage")), db: Session = Depends(get_db)
 ) -> None:
     inv = db.scalar(
         select(Invitation).where(Invitation.id == invite_id, Invitation.organization_id == ctx.organization_id)
@@ -123,6 +142,10 @@ def revoke_invite(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Invitation not found")
     if inv.role == "admin" and ctx.role != "owner":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can cancel an admin invitation")
+    if inv.custom_role_id:
+        r = db.get(Role, inv.custom_role_id)
+        if r is not None:
+            rules.check_can_change_role(ctx, r)
     if inv.revoked_at is None:
         inv.revoked_at = datetime.now(timezone.utc)
         log_activity(db, ctx, entity_type="invitation", entity_id=inv.id, action="invite.revoked")
@@ -145,7 +168,7 @@ def view_invite(token: str, db: Session = Depends(get_db)) -> InviteInfo:
     inv = _usable(db, token)
     bind_tenant(db, inv.organization_id)
     org = db.get(Organization, inv.organization_id)
-    return InviteInfo(organization_name=org.name, email=inv.email, role=inv.role)
+    return InviteInfo(organization_name=org.name, email=inv.email, role=inv.role, role_label=_label(db, inv))
 
 
 @public_router.post(
@@ -162,7 +185,8 @@ def accept_invite(token: str, body: InviteAccept, db: Session = Depends(get_db))
     user = Profile(email=inv.email, full_name=body.full_name, password_hash=hash_password(body.password))
     db.add(user)
     db.flush()
-    db.add(OrganizationMember(organization_id=inv.organization_id, profile_id=user.id, role=inv.role))
+    role_id = inv.custom_role_id if inv.custom_role_id and db.get(Role, inv.custom_role_id) else None  # deleted role -> plain employee
+    db.add(OrganizationMember(organization_id=inv.organization_id, profile_id=user.id, role=inv.role, custom_role_id=role_id))
     inv.accepted_at = datetime.now(timezone.utc)
     db.add(
         ActivityLog(

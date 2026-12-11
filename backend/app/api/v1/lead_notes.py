@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import ROLE_RANK, AuthContext, get_auth_context, log_activity
+from app.api.deps import AuthContext, get_auth_context, log_activity
 from app.core.ratelimit import rate_limit
 from app.db.models import Lead, LeadNote, OrganizationMember, Profile, utcnow
 from app.db.session import get_db
@@ -21,7 +21,7 @@ MAX_NOTES_PER_LEAD = 200
 
 
 def _is_manager(ctx: AuthContext) -> bool:
-    return ROLE_RANK[ctx.role] >= ROLE_RANK["manager"]
+    return ctx.can("team.view_work")
 
 
 def _lead(db: Session, ctx: AuthContext, lead_id: uuid.UUID) -> Lead:

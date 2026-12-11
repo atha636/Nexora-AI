@@ -13,7 +13,7 @@ from app.db.models import ActivityLog, Lead, LeadForm, LeadNote, Organization
 from app.db.session import get_db
 from app.db.tenancy import bind_public_slug, bind_tenant
 from app.schemas.lead_form import PublicForm, PublicResult, PublicSubmit
-from app.services.notify import members_with_role, notify
+from app.services.notify import members_with_permission, notify
 from app.services.public_forms import DAILY_CAP_PER_FORM, check_token, clean_phone, clean_text, make_token
 
 router = APIRouter(prefix="/public/forms", tags=["public forms"])
@@ -92,7 +92,7 @@ def submit(slug: str, body: PublicSubmit, request: Request, db: Session = Depend
         existing = db.scalar(select(Lead).where(Lead.organization_id == form.organization_id, func.lower(Lead.email) == email))
     if existing is None and phone:
         existing = db.scalar(select(Lead).where(Lead.organization_id == form.organization_id, Lead.phone == phone))
-    managers = members_with_role(db, form.organization_id, "manager")
+    managers = members_with_permission(db, form.organization_id, "forms.manage")
     notify_ids = [form.assigned_to] if form.assigned_to else managers
 
     if existing is not None:  # a repeat submission adds a note instead of a duplicate lead; the visitor can't tell
