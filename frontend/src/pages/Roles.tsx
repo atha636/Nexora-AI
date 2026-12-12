@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Lock, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { Eye, Lock, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import PermissionMatrix from '../components/roles/PermissionMatrix'
 import { useRoleOverview } from '../components/roles/RoleSelect'
+import LeadViewSelect from '../components/teams/LeadViewSelect'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
 import { SelectField, TextField, inputClass } from '../components/ui/Field'
@@ -10,7 +11,7 @@ import { ConfirmDialog, Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
 import { errorMessage, rolesApi } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import type { PermissionInfo, RoleOverview } from '../lib/types'
+import type { LeadScope, PermissionInfo, RoleOverview } from '../lib/types'
 
 type Selection = { kind: 'builtin'; key: string } | { kind: 'custom'; id: string }
 
@@ -25,6 +26,8 @@ export default function Roles() {
   const [draft, setDraft] = useState<Set<string>>(new Set())
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [scope, setScope] = useState<LeadScope>('all')
+  const [employeeScope, setEmployeeScope] = useState<LeadScope>('all')
 
   const data = q.data
   const owner = user?.role === 'owner'
@@ -41,7 +44,12 @@ export default function Roles() {
     setDraft(new Set(current.permissions))
     setName(custom?.name ?? '')
     setDescription(custom?.description ?? '')
-  }, [current?.permissions.join(','), custom?.name, custom?.description, sel.kind, sel.kind === 'custom' ? sel.id : sel.key]) // eslint-disable-line react-hooks/exhaustive-deps
+    setScope(custom?.lead_scope ?? 'all')
+  }, [current?.permissions.join(','), custom?.lead_scope, custom?.name, custom?.description, sel.kind, sel.kind === 'custom' ? sel.id : sel.key]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (data) setEmployeeScope(data.employee_lead_scope)
+  }, [data?.employee_lead_scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // If the selected custom role disappears (deleted), fall back to a built-in one.
   useEffect(() => {
@@ -52,15 +60,24 @@ export default function Roles() {
     !!custom &&
     (name.trim() !== custom.name ||
       (description.trim() || '') !== (custom.description ?? '') ||
+      scope !== custom.lead_scope ||
       [...draft].sort().join() !== [...custom.permissions].sort().join())
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['roles'] })
   const save = useMutation({
-    mutationFn: () => rolesApi.update(custom!.id, { name: name.trim(), description: description.trim(), permissions: [...draft] }),
+    mutationFn: () => rolesApi.update(custom!.id, { name: name.trim(), description: description.trim(), permissions: [...draft], lead_scope: scope }),
     onSuccess: () => {
       toast.success('Role saved. It applies to everyone who has it, right away.')
       refresh()
       qc.invalidateQueries({ queryKey: ['team'] })
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  const saveEmployeeScope = useMutation({
+    mutationFn: () => rolesApi.setEmployeeScope(employeeScope),
+    onSuccess: () => {
+      toast.success('Done. Employees now see the leads you chose, right away.')
+      refresh()
     },
     onError: (e) => toast.error(errorMessage(e)),
   })
@@ -83,7 +100,14 @@ export default function Roles() {
     if (!owner && !mine.has(p.key)) return "You don't have this permission yourself"
     return null
   }
-  const editable = !!custom && manage && !(custom.permissions.some((k) => data?.catalog.find((p) => p.key === k)?.sensitive) && !owner)
+  const SCOPE_RANK: Record<LeadScope, number> = { own: 0, team: 1, all: 2 }
+  const yourScope: LeadScope = data?.your_lead_scope ?? 'all'
+  // A role that sees more leads than you do can't be changed by you either (the server refuses it).
+  const editable =
+    !!custom &&
+    manage &&
+    !(custom.permissions.some((k) => data?.catalog.find((p) => p.key === k)?.sensitive) && !owner) &&
+    SCOPE_RANK[custom.lead_scope ?? 'all'] <= SCOPE_RANK[yourScope]
 
   if (q.isLoading) {
     return (
@@ -140,6 +164,29 @@ export default function Roles() {
                 </div>
               )}
 
+              {custom && <LeadViewSelect value={scope} onChange={setScope} max={yourScope} disabled={!editable} />}
+              {builtin && (
+                <div className="rounded-lg border border-line bg-navy-900/40 p-3">
+                  <p className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                    <Eye className="h-4 w-4 text-brand" aria-hidden /> Which leads can they see?
+                  </p>
+                  {builtin.key === 'employee' ? (
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="min-w-56 flex-1">
+                        <LeadViewSelect label="Employees see" value={employeeScope} onChange={setEmployeeScope} max={yourScope} disabled={!manage} />
+                      </div>
+                      {manage && (
+                        <Button disabled={employeeScope === data.employee_lead_scope || saveEmployeeScope.isPending} onClick={() => saveEmployeeScope.mutate()}>
+                          {saveEmployeeScope.isPending ? 'Saving…' : 'Save'}
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-400">Everyone with this role sees every lead in the company.</p>
+                  )}
+                </div>
+              )}
+
               <PermissionMatrix
                 catalog={data.catalog}
                 selected={draft}
@@ -173,6 +220,7 @@ export default function Roles() {
                         setDraft(new Set(custom.permissions))
                         setName(custom.name)
                         setDescription(custom.description ?? '')
+                        setScope(custom.lead_scope)
                       }}
                     >
                       Discard
@@ -259,6 +307,7 @@ function NewRoleModal({
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [from, setFrom] = useState('blank')
+  const [scope, setScope] = useState<LeadScope>('all')
 
   const create = useMutation({
     mutationFn: () => {
@@ -269,13 +318,14 @@ function NewRoleModal({
           : []
       // Start from a copy, keeping only what this person is allowed to give.
       const allowed = new Set(data.catalog.filter((p) => locked(p) === null).map((p) => p.key))
-      return rolesApi.create({ name: name.trim(), description: description.trim() || undefined, permissions: (source ?? []).filter((k) => allowed.has(k)) })
+      return rolesApi.create({ name: name.trim(), description: description.trim() || undefined, permissions: (source ?? []).filter((k) => allowed.has(k)), lead_scope: scope })
     },
     onSuccess: (r) => {
       toast.success(`Role “${r.name}” created. Choose its permissions next.`)
       setName('')
       setDescription('')
       setFrom('blank')
+      setScope('all')
       onCreated(r.id)
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -307,6 +357,7 @@ function NewRoleModal({
             </option>
           ))}
         </SelectField>
+        <LeadViewSelect value={scope} onChange={setScope} max={data.your_lead_scope} />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel

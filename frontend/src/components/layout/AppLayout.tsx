@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   LogOut,
   ShieldCheck,
+  UsersRound,
   Mail,
   Activity,
   ThumbsUp,
@@ -49,6 +50,7 @@ const nav = [
   { to: '/lead-forms', label: 'nav.leadForms' as const, icon: ClipboardList, perms: ['forms.manage'] },
   { to: '/ai-quality', label: 'nav.aiQuality' as const, icon: ThumbsUp, perms: ['observability.view'] },
   { to: '/observability', label: 'nav.observability' as const, icon: Activity, perms: ['observability.view'] },
+  { to: '/teams', label: 'nav.teams' as const, icon: UsersRound, perms: ['teams.manage'] },
   { to: '/roles', label: 'nav.roles' as const, icon: ShieldCheck, perms: ['roles.manage', 'team.manage'] },
   { to: '/settings', label: 'nav.settings' as const, icon: Settings },
 ]

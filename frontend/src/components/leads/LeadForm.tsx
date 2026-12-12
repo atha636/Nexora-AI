@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { errorMessage } from '../../lib/api'
 import { fromDateInput, titleCase, toDateInput } from '../../lib/format'
-import { LEAD_PRIORITIES, LEAD_STATUSES, type Lead, type LeadInput, type TeamMember } from '../../lib/types'
+import { LEAD_PRIORITIES, LEAD_STATUSES, type Lead, type LeadInput, type Team, type TeamMember } from '../../lib/types'
 import { Button } from '../ui/Button'
 import { SelectField, TextField } from '../ui/Field'
 
@@ -18,6 +18,7 @@ const schema = z.object({
   status: z.enum(['new', 'contacted', 'qualified', 'won', 'lost']),
   priority: z.enum(['low', 'medium', 'high']),
   assigned_to: z.string(),
+  team_id: z.string(),
   last_contacted_at: z.string(),
 })
 type Values = z.infer<typeof schema>
@@ -27,11 +28,14 @@ const orNull = (s: string) => (s.trim() ? s.trim() : null)
 export default function LeadForm({
   lead,
   team,
+  teams = [],
   onSubmit,
   onCancel,
 }: {
   lead?: Lead
   team: TeamMember[]
+  /** The company's teams. When there are none, the Team field is left out. */
+  teams?: Team[]
   onSubmit: (input: LeadInput) => Promise<void>
   onCancel: () => void
 }) {
@@ -52,6 +56,7 @@ export default function LeadForm({
       status: lead?.status ?? 'new',
       priority: lead?.priority ?? 'medium',
       assigned_to: lead?.assigned_to ?? '',
+      team_id: lead?.team_id ?? '',
       last_contacted_at: toDateInput(lead?.last_contacted_at),
     },
   })
@@ -69,6 +74,7 @@ export default function LeadForm({
         status: v.status,
         priority: v.priority,
         assigned_to: v.assigned_to || null,
+        ...(teams.length > 0 ? { team_id: v.team_id || null } : {}),
         last_contacted_at: fromDateInput(v.last_contacted_at),
       })
     } catch (e) {
@@ -109,6 +115,16 @@ export default function LeadForm({
           </option>
         ))}
       </SelectField>
+      {teams.length > 0 && (
+        <SelectField label="Team" {...register('team_id')}>
+          <option value="">{lead ? 'No team' : 'Automatic (by your assignment rules)'}</option>
+          {teams.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
 
       {serverError && (
         <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">

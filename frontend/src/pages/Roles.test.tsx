@@ -8,7 +8,8 @@ const s = vi.hoisted(() => ({
   role: 'owner' as string,
   perms: [] as string[],
   calls: [] as unknown[],
-  custom: [] as { id: string; name: string; description: string | null; permissions: string[]; members: number; created_at: string }[],
+  custom: [] as { id: string; name: string; description: string | null; permissions: string[]; lead_scope: string; members: number; created_at: string }[],
+  scopeCalls: [] as string[],
 }))
 
 const CATALOG = [
@@ -26,6 +27,8 @@ const overview = () => ({
   custom: s.custom,
   catalog: CATALOG,
   you_can_grant_sensitive: s.role === 'owner',
+  employee_lead_scope: 'all',
+  your_lead_scope: 'all',
 })
 
 vi.mock('../lib/api', () => ({
@@ -34,7 +37,7 @@ vi.mock('../lib/api', () => ({
     overview: async () => overview(),
     create: async (b: { name: string; permissions: string[] }) => {
       s.calls.push(['create', b.name, b.permissions])
-      const r = { id: 'new1', name: b.name, description: null, permissions: b.permissions, members: 0, created_at: '2030-01-01T00:00:00Z' }
+      const r = { id: 'new1', name: b.name, description: null, permissions: b.permissions, lead_scope: 'all', members: 0, created_at: '2030-01-01T00:00:00Z' }
       s.custom = [...s.custom, r]
       return r
     },
@@ -43,6 +46,7 @@ vi.mock('../lib/api', () => ({
       return s.custom[0]
     },
     remove: async (id: string) => { s.calls.push(['remove', id]) },
+    setEmployeeScope: async (scope: string) => { s.scopeCalls.push(scope); return { employee_lead_scope: scope } },
   },
 }))
 vi.mock('../lib/auth', () => ({
@@ -63,13 +67,14 @@ const setup = () =>
       </MemoryRouter>
     </QueryClientProvider>,
   )
-const role = (n: string, perms: string[] = [], members = 0, id = 'r1') => ({ id, name: n, description: null, permissions: perms, members, created_at: '2030-01-01T00:00:00Z' })
+const role = (n: string, perms: string[] = [], members = 0, id = 'r1') => ({ id, name: n, description: null, permissions: perms, lead_scope: 'all', members, created_at: '2030-01-01T00:00:00Z' })
 
 beforeEach(() => {
   s.role = 'owner'
   s.perms = []
   s.calls = []
   s.custom = []
+  s.scopeCalls = []
 })
 
 describe('Roles page', () => {
@@ -156,5 +161,22 @@ describe('Roles page', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Importer/ }))
     expect(screen.getByText(/look but not change/)).toBeInTheDocument()
     expect(screen.getByLabelText('Import leads')).toBeDisabled()
+  })
+
+  it('lets the owner choose what the built-in Employee role can see', async () => {
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: /Employee/ }))
+    await userEvent.selectOptions(screen.getByLabelText('Employees see'), 'own')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(s.scopeCalls).toEqual(['own']))
+  })
+
+  it('sends the lead view when editing a custom role', async () => {
+    s.custom = [role('Trainee', ['leads.import'], 0)]
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: /Trainee/ }))
+    await userEvent.selectOptions(screen.getByLabelText('Which leads can they see?'), 'team')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(s.calls.some((c) => (c as unknown[])[0] === 'update')).toBe(true))
   })
 })

@@ -16,6 +16,7 @@ import ResetPassword from './pages/ResetPassword'
 import Settings from './pages/Settings'
 import Goals from './pages/Goals'
 import Roles from './pages/Roles'
+import Teams from './pages/Teams'
 import LeadForms from './pages/LeadForms'
 import AcceptInvite from './pages/AcceptInvite'
 import PublicForm from './pages/PublicForm'
@@ -58,6 +59,7 @@ export default function App() {
           <Route path="tasks" element={<Tasks />} />
           <Route path="goals" element={<Goals />} />
           <Route path="roles" element={<Roles />} />
+          <Route path="teams" element={<Teams />} />
           <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<ComingSoon title="Page not found" />} />

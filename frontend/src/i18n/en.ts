@@ -23,6 +23,7 @@ export const en = {
   'nav.leadForms': 'Lead forms',
   'nav.observability': 'Observability',
   'nav.roles': 'Roles',
+  'nav.teams': 'Teams',
   'nav.settings': 'Settings',
   'shell.main': 'Main',
   'shell.search': 'Search or jump to…',

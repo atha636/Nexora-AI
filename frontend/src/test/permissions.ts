@@ -2,7 +2,7 @@
 // Mirrors the server's built-in permission sets (backend/app/core/permissions.py).
 const RANK: Record<string, number> = { employee: 0, manager: 1, admin: 2, owner: 3 }
 const MANAGER = new Set([
-  'leads.delete', 'leads.import', 'forms.manage', 'reports.export', 'goals.manage', 'documents.manage',
+  'leads.delete', 'leads.import', 'teams.manage', 'forms.manage', 'reports.export', 'goals.manage', 'documents.manage',
   'workflows.run', 'approvals.decide', 'team.view_work', 'observability.view',
 ])
 

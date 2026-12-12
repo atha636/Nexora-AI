@@ -1,6 +1,11 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
 import type {
+  ApplyResult,
+  AssignmentRule,
+  LeadScope,
+  RuleInput,
+  Team,
   WorkflowTemplate,
   LoginResult,
   TwoFactorSetup,
@@ -215,11 +220,31 @@ export const teamApi = {
 
 export const rolesApi = {
   overview: async () => (await api.get<RoleOverview>('/roles')).data,
-  create: async (body: { name: string; description?: string; permissions: string[] }) =>
+  create: async (body: { name: string; description?: string; permissions: string[]; lead_scope?: LeadScope }) =>
     (await api.post<CustomRole>('/roles', body)).data,
-  update: async (id: string, body: { name?: string; description?: string; permissions?: string[] }) =>
+  update: async (id: string, body: { name?: string; description?: string; permissions?: string[]; lead_scope?: LeadScope }) =>
     (await api.patch<CustomRole>(`/roles/${id}`, body)).data,
   remove: async (id: string) => api.delete(`/roles/${id}`),
+  /** Which leads the built-in Employee role can see. */
+  setEmployeeScope: async (scope: LeadScope) => (await api.put<{ employee_lead_scope: LeadScope }>('/roles/employee-scope', { scope })).data,
+}
+
+export const teamsApi = {
+  list: async () => (await api.get<Team[]>('/teams')).data,
+  create: async (body: { name: string; description?: string; member_ids: string[] }) => (await api.post<Team>('/teams', body)).data,
+  update: async (id: string, body: { name?: string; description?: string }) => (await api.patch<Team>(`/teams/${id}`, body)).data,
+  setMembers: async (id: string, member_ids: string[]) => (await api.put<Team>(`/teams/${id}/members`, { member_ids })).data,
+  remove: async (id: string) => api.delete(`/teams/${id}`),
+}
+
+export const rulesApi = {
+  list: async () => (await api.get<AssignmentRule[]>('/assignment-rules')).data,
+  create: async (body: RuleInput) => (await api.post<AssignmentRule>('/assignment-rules', body)).data,
+  update: async (id: string, body: Partial<RuleInput>) => (await api.patch<AssignmentRule>(`/assignment-rules/${id}`, body)).data,
+  remove: async (id: string) => api.delete(`/assignment-rules/${id}`),
+  reorder: async (ids: string[]) => (await api.post<AssignmentRule[]>('/assignment-rules/reorder', { ids })).data,
+  /** Dry run (the default) only counts what would happen. */
+  apply: async (dry_run: boolean) => (await api.post<ApplyResult>('/assignment-rules/apply', { dry_run })).data,
 }
 
 // Public: used by someone who has an invite link and no account yet.

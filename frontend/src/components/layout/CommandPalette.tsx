@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity, ClipboardList, ThumbsUp, BarChart3, FileBarChart, BookOpen, CheckSquare, FileText, GitBranch, LayoutDashboard, LogOut, Mail,
-  ListChecks, MessageSquare, Target, Moon, Plus, ShieldCheck, Sparkles, Search, Settings, Sun, User, Users, type LucideIcon,
+  ListChecks, MessageSquare, Target, Moon, Plus, ShieldCheck, Sparkles, Search, Settings, Sun, User, Users, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -35,6 +35,7 @@ const PAGES: { to: string; label: string; icon: LucideIcon; perms?: string[]; ke
   { to: '/lead-forms', label: 'Lead forms', icon: ClipboardList, perms: ['forms.manage'], keywords: 'web form embed website capture public link' },
   { to: '/ai-quality', label: 'AI quality', icon: ThumbsUp, perms: ['observability.view'], keywords: 'feedback rating thumbs reliability success' },
   { to: '/observability', label: 'Observability', icon: Activity, perms: ['observability.view'], keywords: 'logs traces runs' },
+  { to: '/teams', label: 'Teams & assignment rules', icon: UsersRound, perms: ['teams.manage'], keywords: 'team group assign rule delhi route auto' },
   { to: '/roles', label: 'Roles & permissions', icon: ShieldCheck, perms: ['roles.manage', 'team.manage'], keywords: 'access custom role permission who can' },
   { to: '/settings', label: 'Settings', icon: Settings, keywords: 'profile team password organization' },
 ]

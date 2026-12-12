@@ -14,7 +14,7 @@ import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
 import { ConfirmDialog, Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
-import { authApi, errorMessage, leadsApi } from '../lib/api'
+import { authApi, errorMessage, leadsApi, teamsApi } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatDate, formatDateTime } from '../lib/format'
 import type { ActivityEvent, LeadInput } from '../lib/types'
@@ -56,6 +56,7 @@ export default function LeadDetail() {
   const lead = useQuery({ queryKey: ['lead', id], queryFn: () => leadsApi.get(id), retry: false })
   const activity = useQuery({ queryKey: ['lead', id, 'activity'], queryFn: () => leadsApi.activity(id), enabled: lead.isSuccess })
   const team = useQuery({ queryKey: ['team'], queryFn: authApi.team })
+  const teams = useQuery({ queryKey: ['teams'], queryFn: teamsApi.list })
 
   const save = useMutation({
     mutationFn: (input: LeadInput) => leadsApi.update(id, input),
@@ -114,6 +115,7 @@ export default function LeadDetail() {
     ['City', l.city ?? '—'],
     ['Source', l.source ?? '—'],
     ['Assigned to', assignee ?? 'Unassigned'],
+    ['Team', teams.data?.find((t) => t.id === l.team_id)?.name ?? '—'],
     ['Last contacted', formatDate(l.last_contacted_at)],
     ['Created', formatDate(l.created_at)],
   ]
@@ -197,6 +199,7 @@ export default function LeadDetail() {
         <LeadForm
           lead={l}
           team={team.data ?? []}
+          teams={teams.data ?? []}
           onSubmit={async (input) => {
             await save.mutateAsync(input)
           }}

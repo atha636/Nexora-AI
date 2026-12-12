@@ -1,4 +1,11 @@
 export type Role = 'owner' | 'admin' | 'manager' | 'employee'
+/** Which leads a person can see: every lead, their team's, or only their own. */
+export type LeadScope = 'all' | 'team' | 'own'
+export const LEAD_SCOPES: { value: LeadScope; label: string; hint: string }[] = [
+  { value: 'all', label: 'All leads', hint: 'Every lead in the company.' },
+  { value: 'team', label: 'My team\'s leads', hint: 'Leads assigned to them, plus leads filed under a team they are on.' },
+  { value: 'own', label: 'Only my leads', hint: 'Only leads assigned to them.' },
+]
 export type LeadStatus = 'new' | 'contacted' | 'qualified' | 'won' | 'lost'
 export type LeadPriority = 'low' | 'medium' | 'high'
 
@@ -16,6 +23,8 @@ export interface User {
   role_label: string
   /** Everything this person may do. The screens show or hide things from this; the server enforces it. */
   permissions: string[]
+  /** Which leads this person can see. The server enforces it; the screens only explain it. */
+  lead_scope: LeadScope
   organization: Organization
 }
 
@@ -69,6 +78,7 @@ export interface Lead {
   status: LeadStatus
   priority: LeadPriority
   assigned_to: string | null
+  team_id?: string | null
   last_contacted_at: string | null
   created_at: string
   updated_at: string
@@ -91,6 +101,7 @@ export interface LeadInput {
   status: LeadStatus
   priority: LeadPriority
   assigned_to: string | null
+  team_id?: string | null
   last_contacted_at: string | null
 }
 
@@ -101,6 +112,7 @@ export interface LeadQuery {
   status?: LeadStatus | ''
   stale_days?: number
   assigned?: 'me' | 'none'
+  team_id?: string
   created_days?: number
   sort: string
   order: 'asc' | 'desc'
@@ -924,6 +936,7 @@ export interface CustomRole {
   name: string
   description: string | null
   permissions: string[]
+  lead_scope: LeadScope
   members: number
   created_at: string
 }
@@ -933,7 +946,59 @@ export interface RoleOverview {
   custom: CustomRole[]
   catalog: PermissionInfo[]
   you_can_grant_sensitive: boolean
+  /** What the built-in Employee role can see. */
+  employee_lead_scope: LeadScope
+  /** A role can't be given a wider view than yours. */
+  your_lead_scope: LeadScope
 }
 
 /** What a person is given: a built-in role, or one of the company's custom roles. */
 export type RoleChoice = { role: Exclude<Role, 'owner'> } | { custom_role_id: string }
+
+// ---------- teams & auto-assignment ----------
+export interface TeamMemberRef {
+  id: string
+  full_name: string
+}
+
+export interface Team {
+  id: string
+  name: string
+  description: string | null
+  members: TeamMemberRef[]
+  lead_count: number
+  created_at: string
+}
+
+export type RuleMode = 'team' | 'balanced'
+
+export interface AssignmentRule {
+  id: string
+  name: string
+  position: number
+  is_active: boolean
+  city: string | null
+  source: string | null
+  priority: LeadPriority | null
+  team_id: string
+  team_name: string
+  mode: RuleMode
+}
+
+export interface RuleInput {
+  name: string
+  city?: string | null
+  source?: string | null
+  priority?: LeadPriority | null
+  team_id: string
+  mode: RuleMode
+  is_active?: boolean
+}
+
+export interface ApplyResult {
+  dry_run: boolean
+  checked: number
+  matched: number
+  unmatched: number
+  by_rule: { rule_id: string; name: string; count: number }[]
+}

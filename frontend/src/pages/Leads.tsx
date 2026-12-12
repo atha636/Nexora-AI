@@ -13,7 +13,7 @@ import { Card, Skeleton } from '../components/ui/Card'
 import { inputClass } from '../components/ui/Field'
 import { ConfirmDialog, Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
-import { authApi, errorMessage, leadsApi, scoringApi } from '../lib/api'
+import { authApi, errorMessage, leadsApi, scoringApi, teamsApi } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatDate, titleCase } from '../lib/format'
 import {
@@ -38,7 +38,7 @@ const columns: { key: string; label: string; sortable?: boolean }[] = [
 ]
 
 export default function Leads() {
-  const { can } = useAuth()
+  const { can, user } = useAuth()
   const toast = useToast()
   const queryClient = useQueryClient()
   const [importing, setImporting] = useState(false)
@@ -97,6 +97,7 @@ export default function Leads() {
   })
   const cities = useQuery({ queryKey: ['lead-cities'], queryFn: leadsApi.cities })
   const team = useQuery({ queryKey: ['team'], queryFn: authApi.team })
+  const teams = useQuery({ queryKey: ['teams'], queryFn: teamsApi.list })
 
   const refresh = () => {
     setSelected(new Set())
@@ -165,7 +166,7 @@ export default function Leads() {
   const total = leads.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const allSelected = items.length > 0 && items.every((l) => selected.has(l.id))
-  const hasFilters = !!(query.q || query.city || query.priority || query.status || query.stale_days || query.assigned || query.created_days)
+  const hasFilters = !!(query.q || query.city || query.priority || query.status || query.stale_days || query.assigned || query.created_days || query.team_id)
 
   const setFilter = (patch: Partial<LeadQuery>) => {
     setSelected(new Set())
@@ -218,6 +219,14 @@ export default function Leads() {
         </div>
       </div>
 
+      {user && user.lead_scope !== 'all' && (
+        <p role="note" className="rounded-lg border border-line bg-navy-900/60 px-3 py-2 text-sm text-slate-400">
+          {user.lead_scope === 'own'
+            ? 'You see the leads assigned to you. Leads you add are assigned to you automatically.'
+            : "You see the leads assigned to you and the leads filed under your team. Leads you add are assigned to you automatically."}
+        </p>
+      )}
+
       <Card className="p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative sm:col-span-2 lg:col-span-1">
@@ -238,6 +247,16 @@ export default function Leads() {
               </option>
             ))}
           </select>
+          {(teams.data ?? []).length > 0 && (
+            <select aria-label="Filter by team" className={inputClass} value={query.team_id ?? ''} onChange={(e) => setFilter({ team_id: e.target.value || undefined })}>
+              <option value="">All teams</option>
+              {teams.data!.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             aria-label="Filter by priority"
             className={inputClass}
@@ -468,6 +487,7 @@ export default function Leads() {
             key={editing === 'new' ? 'new' : editing.id}
             lead={editing === 'new' ? undefined : editing}
             team={team.data ?? []}
+            teams={teams.data ?? []}
             onSubmit={async (input) => {
               await save.mutateAsync(input)
             }}
