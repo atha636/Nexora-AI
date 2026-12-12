@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context, log_activity
+from app.services.access import get_visible_lead, lead_conditions
 from app.core.ratelimit import rate_limit
 from app.db.models import Lead, LeadNote, OrganizationMember, Profile, utcnow
 from app.db.session import get_db
@@ -25,10 +26,7 @@ def _is_manager(ctx: AuthContext) -> bool:
 
 
 def _lead(db: Session, ctx: AuthContext, lead_id: uuid.UUID) -> Lead:
-    lead = db.scalar(select(Lead).where(Lead.id == lead_id, Lead.organization_id == ctx.organization_id))
-    if lead is None:  # another organization's lead looks exactly like a missing one
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
-    return lead
+    return get_visible_lead(db, ctx, lead_id)  # another organization's (or someone else's) lead looks like a missing one
 
 
 def _note(db: Session, ctx: AuthContext, lead_id: uuid.UUID, note_id: uuid.UUID) -> LeadNote:

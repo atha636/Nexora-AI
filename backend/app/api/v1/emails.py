@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.agent.service import _org_name
 from app.core.ratelimit import rate_limit
 from app.api.deps import AuthContext, get_auth_context, log_activity
+from app.services.access import get_visible_lead, lead_conditions
 from app.db.models import EmailDraft, Lead
 from app.db.session import get_db
 from app.api.v1.email_templates import get_template, render_for_lead
@@ -53,9 +54,7 @@ def create(
     llm: LLMClient = Depends(get_llm),
 ) -> DraftOut:
     """Writes a draft with the AI. Nothing is sent."""
-    lead = db.scalar(select(Lead).where(Lead.id == body.lead_id, Lead.organization_id == ctx.organization_id))
-    if lead is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
+    lead = get_visible_lead(db, ctx, body.lead_id)
     try:
         draft = create_draft(
             db, ctx, llm, lead, org_name=_org_name(db, ctx), tone=body.tone, purpose=body.purpose, instructions=body.instructions
@@ -74,9 +73,7 @@ def create_from_template(body: FromTemplate, ctx: AuthContext = Depends(get_auth
     t = get_template(db, ctx, body.template_id)
     if t.kind != "email":
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That template is for WhatsApp, not email.")
-    lead = db.scalar(select(Lead).where(Lead.id == body.lead_id, Lead.organization_id == ctx.organization_id))
-    if lead is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
+    lead = get_visible_lead(db, ctx, body.lead_id)
     r = render_for_lead(db, ctx, t, lead)
     draft = EmailDraft(
         id=uuid.uuid4(), organization_id=ctx.organization_id, lead_id=lead.id, created_by=ctx.user.id, to_email=lead.email,

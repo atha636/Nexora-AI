@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context, log_activity
+from app.services.access import get_visible_lead, lead_conditions
 from app.db.models import Lead, OrganizationMember, Profile, Task, utcnow
 from app.db.session import get_db
 from app.schemas.task import TaskCreate, TaskList, TaskOut, TaskSummary, TaskUpdate
@@ -91,8 +92,7 @@ def list_tasks(
     q = select(Task).where(Task.organization_id == ctx.organization_id)
     if lead_id is not None:
         # Anyone in the organization can open a lead, so they can see its tasks too.
-        if db.scalar(select(Lead.id).where(Lead.id == lead_id, Lead.organization_id == ctx.organization_id)) is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
+        get_visible_lead(db, ctx, lead_id)  # 404 unless this person may see the lead
         q = q.where(Task.lead_id == lead_id)
     elif scope == "all":
         if not _is_manager(ctx):
@@ -110,8 +110,8 @@ def list_tasks(
 
 @router.post("", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
 def create_task(body: TaskCreate, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> TaskOut:
-    if body.lead_id and db.scalar(select(Lead.id).where(Lead.id == body.lead_id, Lead.organization_id == ctx.organization_id)) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
+    if body.lead_id:
+        get_visible_lead(db, ctx, body.lead_id)
     assignee = body.assigned_to or ctx.user.id
     if assignee != ctx.user.id:
         if not _is_manager(ctx):

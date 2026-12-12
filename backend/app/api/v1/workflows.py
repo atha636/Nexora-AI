@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.ratelimit import rate_limit
 from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
+from app.services.access import get_visible_lead, lead_conditions
 from app.db.models import Lead, Profile, Workflow, WorkflowExecution
 from app.db.session import get_db
 from app.schemas.workflow import (
@@ -227,9 +228,7 @@ def execute(
     w = _get(db, ctx, workflow_id)
     if not w.is_active:
         raise HTTPException(409, "This workflow is paused. Resume it to run it.")
-    lead = db.scalar(select(Lead).where(Lead.id == body.lead_id, Lead.organization_id == ctx.organization_id))
-    if lead is None:
-        raise HTTPException(404, "Lead not found")
+    lead = get_visible_lead(db, ctx, body.lead_id)
     ex = svc.create_execution(db, ctx, w, lead, "manual")
     db.commit()
     try:

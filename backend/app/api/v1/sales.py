@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context, log_activity
+from app.services.access import get_visible_lead, lead_conditions
 from app.db.models import Lead, OrganizationMember, Sale
 from app.db.session import get_db
 from app.schemas.analytics import SaleCreate, SaleOut
@@ -39,11 +40,7 @@ def record_sale(
         raise HTTPException(422, f"Amount must be greater than 0 and at most {MAX_AMOUNT:,}")
 
     if body.lead_id is not None:
-        owns_lead = db.scalar(
-            select(Lead.id).where(Lead.id == body.lead_id, Lead.organization_id == ctx.organization_id)
-        )
-        if owns_lead is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
+        get_visible_lead(db, ctx, body.lead_id)  # 404 unless this person may see the lead
 
     salesperson_id: uuid.UUID = body.salesperson_id or ctx.user.id
     is_member = db.scalar(

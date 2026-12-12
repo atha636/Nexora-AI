@@ -7,7 +7,7 @@ from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
-from app.db.models import ActivityLog, Lead, LeadNote, OrganizationMember, Profile, Task, utcnow
+from app.db.models import ActivityLog, Lead, LeadNote, OrganizationMember, Profile, Task, Team, utcnow
 from app.db.session import get_db, get_session_factory
 from app.schemas.lead import (
     ActivityOut,
@@ -22,6 +22,8 @@ from app.schemas.lead import (
 )
 from app.core.ratelimit import rate_limit
 from app.schemas.lead_chat import LeadAnswer, LeadAsk
+from app.services.access import get_visible_lead, lead_conditions, visible_lead_ids
+from app.services.assignment import Assigner, finish_new_lead
 from app.services.lead_chat import ask_about_lead
 from app.services.llm import ChatLLM, LLMClient, LLMError, get_chat_llm, get_llm
 from app.services.workflows import run_in_background, trigger_lead_created
@@ -44,13 +46,8 @@ def _escape_like(value: str) -> str:
 
 
 def _get_lead(db: Session, ctx: AuthContext, lead_id: uuid.UUID) -> Lead:
-    # Scoped by organization: another tenant's lead looks exactly like a missing one.
-    lead = db.scalar(
-        select(Lead).where(Lead.id == lead_id, Lead.organization_id == ctx.organization_id)
-    )
-    if lead is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
-    return lead
+    # Scoped by organization and by what this person may see: someone else's lead looks exactly like a missing one.
+    return get_visible_lead(db, ctx, lead_id)
 
 
 def _check_assignee(db: Session, ctx: AuthContext, assignee_id: uuid.UUID | None) -> None:
@@ -67,6 +64,13 @@ def _check_assignee(db: Session, ctx: AuthContext, assignee_id: uuid.UUID | None
         raise HTTPException(422, "Assignee is not in your organization")
 
 
+def _check_team(db: Session, ctx: AuthContext, team_id: uuid.UUID | None) -> None:
+    if team_id is None:
+        return
+    if db.scalar(select(Team.id).where(Team.id == team_id, Team.organization_id == ctx.organization_id)) is None:
+        raise HTTPException(422, "That team is not in your organization")
+
+
 def _jsonable(value):
     return value if value is None or isinstance(value, (str, int, float, bool)) else str(value)
 
@@ -79,6 +83,7 @@ def list_leads(
     status_: LeadStatus | None = Query(None, alias="status"),
     stale_days: int | None = Query(None, ge=1, le=365, description="Not contacted for N days (or never)"),
     assigned: Literal["me", "none"] | None = Query(None, description="Mine, or unassigned"),
+    team_id: uuid.UUID | None = Query(None, description="Leads filed under this team"),
     created_days: int | None = Query(None, ge=1, le=365, description="Created in the last N days"),
     sort: Literal["name", "city", "status", "priority", "created_at", "last_contacted_at"] = "created_at",
     order: Literal["asc", "desc"] = "desc",
@@ -87,7 +92,9 @@ def list_leads(
     ctx: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_db),
 ) -> LeadList:
-    conditions = [Lead.organization_id == ctx.organization_id]
+    conditions = [Lead.organization_id == ctx.organization_id, *lead_conditions(db, ctx)]
+    if team_id:
+        conditions.append(Lead.team_id == team_id)
     if q:
         like = f"%{_escape_like(q.strip())}%"
         conditions.append(
@@ -136,7 +143,7 @@ def list_cities(
     return list(
         db.scalars(
             select(Lead.city)
-            .where(Lead.organization_id == ctx.organization_id, Lead.city.is_not(None))
+            .where(Lead.organization_id == ctx.organization_id, Lead.city.is_not(None), *lead_conditions(db, ctx))
             .distinct()
             .order_by(Lead.city)
         )
@@ -153,7 +160,9 @@ def create_lead(
     llm: ChatLLM = Depends(get_chat_llm),
 ) -> Lead:
     _check_assignee(db, ctx, body.assigned_to)
+    _check_team(db, ctx, body.team_id)
     lead = Lead(**body.model_dump(), organization_id=ctx.organization_id)
+    finish_new_lead(db, ctx, lead, Assigner(db, ctx.organization_id))  # team rules, then "you keep sight of your own lead"
     db.add(lead)
     db.flush()
     log_activity(
@@ -178,9 +187,7 @@ def bulk_delete(
     ctx: AuthContext = Depends(require_permission("leads.delete")),
     db: Session = Depends(get_db),
 ) -> dict:
-    ids = db.scalars(
-        select(Lead.id).where(Lead.id.in_(body.ids), Lead.organization_id == ctx.organization_id)
-    ).all()
+    ids = visible_lead_ids(db, ctx, body.ids)
     if ids:
         db.execute(delete(LeadNote).where(LeadNote.lead_id.in_(ids)))
         db.execute(delete(Task).where(Task.lead_id.in_(ids)))  # explicit, so SQLite behaves like Postgres
@@ -201,10 +208,9 @@ def bulk_update(
     if not changes:
         raise HTTPException(422, "Nothing to update")
     _check_assignee(db, ctx, changes.get("assigned_to"))
+    _check_team(db, ctx, changes.get("team_id"))
 
-    ids = db.scalars(
-        select(Lead.id).where(Lead.id.in_(body.ids), Lead.organization_id == ctx.organization_id)
-    ).all()
+    ids = visible_lead_ids(db, ctx, body.ids)
     if ids:
         db.execute(update(Lead).where(Lead.id.in_(ids)).values(**changes))
         log_activity(
@@ -238,6 +244,8 @@ def update_lead(
     changes = body.model_dump(exclude_unset=True)
     if "assigned_to" in changes:
         _check_assignee(db, ctx, changes["assigned_to"])
+    if "team_id" in changes:
+        _check_team(db, ctx, changes["team_id"])
 
     diff = {}
     for field, new in changes.items():

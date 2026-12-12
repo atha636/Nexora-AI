@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context
+from app.services.access import get_visible_lead, lead_conditions
 from app.db.models import Lead
 from app.db.session import get_db
 from app.schemas.scoring import Forecast, HotLead, LeadScore, ScoreLookup
@@ -18,21 +19,19 @@ router = APIRouter(tags=["scoring"])
 
 @router.get("/scoring/hot-leads", response_model=list[HotLead])
 def hot_leads(limit: int = Query(8, ge=1, le=25), ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> list[HotLead]:
-    return scoring.hot_leads(db, ctx.organization_id, limit)
+    return scoring.hot_leads(db, ctx.organization_id, limit, lead_conditions(db, ctx))
 
 
 @router.post("/scoring/lookup", response_model=dict[uuid.UUID, LeadScore])
 def lookup(body: ScoreLookup, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> dict[uuid.UUID, LeadScore]:
     """Scores for the leads on one page of the list. Ids from other organizations are silently left out."""
-    leads = list(db.scalars(select(Lead).where(Lead.id.in_(body.ids), Lead.organization_id == ctx.organization_id)).all())
+    leads = list(db.scalars(select(Lead).where(Lead.id.in_(body.ids), Lead.organization_id == ctx.organization_id, *lead_conditions(db, ctx))).all())
     return {s.lead_id: s for s in scoring.score_many(db, ctx.organization_id, leads)}
 
 
 @router.get("/scoring/leads/{lead_id}", response_model=LeadScore)
 def lead_score(lead_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> LeadScore:
-    lead = db.scalar(select(Lead).where(Lead.id == lead_id, Lead.organization_id == ctx.organization_id))
-    if lead is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
+    lead = get_visible_lead(db, ctx, lead_id)
     return scoring.score_many(db, ctx.organization_id, [lead])[0]
 
 

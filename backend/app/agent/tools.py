@@ -24,6 +24,8 @@ from sqlalchemy.orm import Session
 from app.analyst.engine import run_query
 from app.analyst.spec import AnalyticsError, AnalyticsQuery
 from app.api.deps import ROLE_RANK, AuthContext, log_activity
+from app.services.access import lead_conditions, visible_lead
+from app.services.assignment import Assigner, finish_new_lead
 from app.core.config import get_settings
 from app.db.models import EmailDraft, Lead, Organization, Workflow, WorkflowExecution
 from app.schemas.lead import LeadCreate, LeadPriority, LeadStatus, LeadUpdate
@@ -169,7 +171,7 @@ def _json(value):
 
 # ---------------------------------------------------------------- handlers
 def search_leads(tc: ToolContext, a: SearchLeadsArgs) -> ToolResult:
-    conditions = [Lead.organization_id == tc.auth.organization_id]
+    conditions = [Lead.organization_id == tc.auth.organization_id, *lead_conditions(tc.db, tc.auth)]
     filters: dict = {}
     if a.query:
         like = f"%{_escape_like(a.query)}%"
@@ -205,6 +207,7 @@ def create_lead(tc: ToolContext, a: CreateLeadArgs) -> ToolResult:
     except ValidationError as e:
         raise ToolError(_first_error(e)) from None
     lead = Lead(**payload.model_dump(), organization_id=tc.auth.organization_id)
+    finish_new_lead(tc.db, tc.auth, lead, Assigner(tc.db, tc.auth.organization_id))  # same team rules as the CRM screen
     tc.db.add(lead)
     tc.db.flush()
     log_activity(
@@ -226,7 +229,7 @@ def update_lead(tc: ToolContext, a: UpdateLeadArgs) -> ToolResult:
     except ValidationError as e:
         raise ToolError(_first_error(e)) from None
     # Scoped by organization: another tenant's lead is indistinguishable from a missing one.
-    lead = tc.db.scalar(select(Lead).where(Lead.id == a.lead_id, Lead.organization_id == tc.auth.organization_id))
+    lead = visible_lead(tc.db, tc.auth, a.lead_id)
     if lead is None:
         raise ToolError("No lead with that id exists in this organization. Use search_leads to find the right id.")
     diff = {}
@@ -349,7 +352,7 @@ def draft_email(tc: ToolContext, a: DraftEmailArgs) -> ToolResult:
     org_name = tc.db.scalar(select(Organization.name).where(Organization.id == tc.auth.organization_id)) or "our company"
     drafts, skipped = [], []
     for lead_id in dict.fromkeys(a.lead_ids):  # de-duplicated, order kept
-        lead = tc.db.scalar(select(Lead).where(Lead.id == lead_id, Lead.organization_id == tc.auth.organization_id))
+        lead = visible_lead(tc.db, tc.auth, lead_id)
         if lead is None:
             skipped.append({"lead_id": str(lead_id), "reason": "no such lead in this organization"})
             continue

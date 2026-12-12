@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.service import _org_name
 from app.api.deps import AuthContext, get_auth_context, log_activity
+from app.services.access import get_visible_lead, lead_conditions
 from app.core.ratelimit import rate_limit
 from app.db.models import EmailTemplate, Lead, Profile
 from app.db.session import get_db
@@ -125,7 +126,5 @@ def render_for_lead(db: Session, ctx: AuthContext, t: EmailTemplate, lead: Lead)
 @router.post("/{template_id}/render", response_model=Rendered)
 def render_template(template_id: uuid.UUID, body: RenderRequest, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> Rendered:
     t = get_template(db, ctx, template_id)
-    lead = db.scalar(select(Lead).where(Lead.id == body.lead_id, Lead.organization_id == ctx.organization_id))
-    if lead is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Lead not found")
+    lead = get_visible_lead(db, ctx, body.lead_id)
     return render_for_lead(db, ctx, t, lead)

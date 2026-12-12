@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.core.security import hash_password
-from app.db.models import BackupCode, Lead, OrganizationMember, Profile, Role
+from app.db.models import BackupCode, Lead, OrganizationMember, Profile, Role, TeamMember
 from app.db.session import get_db
 from app.schemas.account import RoleUpdate
 from app.schemas.auth import TeamMemberCreate, TeamMemberOut
@@ -29,17 +29,7 @@ def _out(user: Profile, role: str, custom: Role | None) -> TeamMemberOut:
 def _resolve_assignment(
     db: Session, ctx: AuthContext, role: str | None, custom_role_id: uuid.UUID | None
 ) -> tuple[str, Role | None]:
-    """(built-in role to store, custom role or None) for an assignment, after the escalation rules."""
-    if custom_role_id is not None:
-        custom = rules.get_role(db, ctx, custom_role_id)
-        rules.check_can_grant(ctx, clean(custom.permissions or []))
-        return "employee", custom
-    if role == "admin" and ctx.role != "owner":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can make someone an admin")
-    base = role or "employee"
-    if not builtin(base) <= (ALL if ctx.role == "owner" else ctx.permissions):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't give someone more access than you have")
-    return base, None
+    return rules.resolve_assignment(db, ctx, role, custom_role_id)
 
 
 @router.get("", response_model=list[TeamMemberOut])
@@ -146,6 +136,7 @@ def remove_member(
         .where(Lead.organization_id == ctx.organization_id, Lead.assigned_to == profile_id)
         .values(assigned_to=None)
     )
+    db.execute(delete(TeamMember).where(TeamMember.organization_id == ctx.organization_id, TeamMember.profile_id == profile_id))
     db.delete(m)
     log_activity(db, ctx, entity_type="member", entity_id=profile_id, action="member.removed")
     db.commit()

@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.services.access import activity_conditions
 from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.api.v1.reports import csv_cell
 from app.core.ratelimit import rate_limit
@@ -129,7 +130,7 @@ def activity(
     ctx: AuthContext = Depends(require_permission("observability.view")),
     db: Session = Depends(get_db),
 ) -> ActivityPage:
-    where = [ActivityLog.organization_id == ctx.organization_id]
+    where = [ActivityLog.organization_id == ctx.organization_id, *activity_conditions(db, ctx)]
     if action:
         escaped = action.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         where.append(ActivityLog.action.like(f"{escaped}%", escape="\\"))

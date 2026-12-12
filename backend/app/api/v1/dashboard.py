@@ -3,6 +3,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.services.access import activity_conditions
 from app.api.deps import AuthContext, get_auth_context
 from app.db.session import get_db
 from app.schemas.analytics import (
@@ -35,7 +36,7 @@ def dashboard_overview(
         lead_acquisition=svc.lead_acquisition(db, org, 12),
         leads_by_city=svc.leads_by_city(db, org, 8),
         sales_performance=svc.sales_performance(db, org, 12),
-        recent_activity=svc.recent_activity(db, org, 10),
+        recent_activity=svc.recent_activity(db, org, 10, activity_conditions(db, ctx)),
     )
 
 

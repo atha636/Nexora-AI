@@ -12,9 +12,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
+from app.api.deps import AuthContext, clean_scope, get_auth_context, log_activity, require_permission
 from app.core.permissions import BUILTIN_ROLES, CATALOG, ROLE_LABELS, ROLE_SUMMARY, builtin, clean
-from app.db.models import Role
+from app.db.models import Organization, Role
 from app.db.session import get_db
 from app.schemas.role import (
     BuiltinRoleOut,
@@ -24,6 +24,7 @@ from app.schemas.role import (
     PermissionOut,
     RoleOverview,
 )
+from app.schemas.team import ScopeBody
 from app.services import roles as rules
 
 router = APIRouter(prefix="/roles", tags=["roles"])
@@ -35,6 +36,7 @@ def _out(r: Role, members: int) -> CustomRoleOut:
         name=r.name,
         description=r.description,
         permissions=sorted(clean(r.permissions or [])),
+        lead_scope=clean_scope(r.lead_scope),
         members=members,
         created_at=r.created_at,
     )
@@ -61,7 +63,23 @@ def overview(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends
         custom=[_out(r, by_custom.get(r.id, 0)) for r in custom],
         catalog=[PermissionOut(key=p.key, label=p.label, description=p.description, group=p.group, sensitive=p.sensitive) for p in CATALOG],
         you_can_grant_sensitive=ctx.role == "owner",
+        employee_lead_scope=clean_scope(db.scalar(select(Organization.employee_lead_scope).where(Organization.id == ctx.organization_id))),
+        your_lead_scope=ctx.lead_scope,
     )
+
+
+@router.put("/employee-scope")
+def set_employee_scope(
+    body: ScopeBody, ctx: AuthContext = Depends(require_permission("roles.manage")), db: Session = Depends(get_db)
+) -> dict:
+    """Which leads the built-in Employee role can see: all, their team's, or only their own."""
+    rules.check_scope_not_wider(ctx, body.scope)
+    org = db.get(Organization, ctx.organization_id)
+    before = org.employee_lead_scope
+    org.employee_lead_scope = body.scope
+    log_activity(db, ctx, entity_type="role", action="role.lead_scope_changed", details={"role": "employee", "from": before, "to": body.scope})
+    db.commit()
+    return {"employee_lead_scope": body.scope}
 
 
 @router.post("", response_model=CustomRoleOut, status_code=status.HTTP_201_CREATED)
@@ -70,6 +88,7 @@ def create_role(
 ) -> CustomRoleOut:
     perms = rules.validate_keys(body.permissions)
     rules.check_can_grant(ctx, perms)
+    rules.check_scope_not_wider(ctx, body.lead_scope)
     existing = db.scalars(select(Role).where(Role.organization_id == ctx.organization_id)).all()
     if len(existing) >= rules.MAX_CUSTOM_ROLES:
         raise HTTPException(status.HTTP_409_CONFLICT, f"A company can have up to {rules.MAX_CUSTOM_ROLES} custom roles")
@@ -83,6 +102,7 @@ def create_role(
         name=body.name,
         description=(body.description or "").strip() or None,
         permissions=sorted(perms),
+        lead_scope=body.lead_scope,
         created_by=ctx.user.id,
     )
     db.add(role)
@@ -127,6 +147,10 @@ def update_role(
         role.permissions = sorted(perms)
         changed["added"] = sorted(perms - before)
         changed["removed"] = sorted(before - perms)
+    if body.lead_scope is not None and body.lead_scope != role.lead_scope:
+        rules.check_scope_not_wider(ctx, body.lead_scope)
+        changed["lead_scope"] = [role.lead_scope, body.lead_scope]
+        role.lead_scope = body.lead_scope
     log_activity(db, ctx, entity_type="role", entity_id=role.id, action="role.updated", details={"name": role.name, **changed})
     db.commit()
     _, by_custom = rules.member_counts(db, ctx.organization_id)

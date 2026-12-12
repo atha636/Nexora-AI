@@ -89,12 +89,7 @@ def list_invites(ctx: AuthContext = Depends(require_permission("team.manage")), 
 def create_invite(
     body: InviteCreate, ctx: AuthContext = Depends(require_permission("team.manage")), db: Session = Depends(get_db)
 ) -> InviteCreated:
-    custom = None
-    if body.custom_role_id is not None:
-        custom = rules.get_role(db, ctx, body.custom_role_id)
-        rules.check_can_grant(ctx, clean(custom.permissions or []))
-    elif body.role == "admin" and ctx.role != "owner":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can invite an admin")
+    base, custom = rules.resolve_assignment(db, ctx, body.role, body.custom_role_id)
     if db.scalar(select(Profile).where(Profile.email == body.email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
 
@@ -114,7 +109,7 @@ def create_invite(
     inv = Invitation(
         organization_id=ctx.organization_id,
         email=body.email,
-        role="employee" if custom else body.role,
+        role=base,
         custom_role_id=custom.id if custom else None,
         token_hash=_hash(token),
         invited_by=ctx.user.id,

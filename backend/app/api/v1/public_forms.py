@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.services.assignment import Assigner
 from app.core.config import get_settings
 from app.core.ratelimit import client_ip, limiter, too_many
 from app.db.models import ActivityLog, Lead, LeadForm, LeadNote, Organization
@@ -110,6 +111,8 @@ def submit(slug: str, body: PublicSubmit, request: Request, db: Session = Depend
         organization_id=form.organization_id, name=name, email=email, phone=phone, company=company, city=city,
         source=f"Web form: {form.name}"[:80], status="new", priority=form.default_priority, assigned_to=form.assigned_to, form_id=form.id,
     )
+    if lead.assigned_to is None:
+        Assigner(db, form.organization_id).assign(lead)  # "Delhi leads go to the Delhi team"
     db.add(lead)
     db.flush()
     if message:

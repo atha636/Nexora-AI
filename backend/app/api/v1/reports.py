@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
+from app.services.access import get_visible_lead, lead_conditions
 from app.core.ratelimit import rate_limit
 from app.db.models import Lead, Organization, Profile, Sale, Task
 from app.schemas.report import PeriodFigures, ReportSummary, TaskFigures
@@ -107,7 +108,7 @@ def export_leads(
     q = (
         select(Lead, Profile.full_name)
         .outerjoin(Profile, Profile.id == Lead.assigned_to)
-        .where(Lead.organization_id == ctx.organization_id)
+        .where(Lead.organization_id == ctx.organization_id, *lead_conditions(db, ctx))
         .order_by(Lead.created_at.desc())
         .limit(MAX_EXPORT_ROWS)
     )

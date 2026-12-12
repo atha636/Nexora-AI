@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.core.permissions import ROLE_LABELS, builtin, clean
-from app.db.models import ActivityLog, OrganizationMember, Profile, Role
+from app.db.models import ActivityLog, Organization, OrganizationMember, Profile, Role
 from app.db.session import get_db
 from app.db.tenancy import bind_tenant
 
@@ -31,28 +31,47 @@ class AuthContext:
     permissions: frozenset[str] = frozenset()
     role_label: str = ""  # what to show people: "Manager", or the custom role's name
     custom_role_id: uuid.UUID | None = None
+    lead_scope: str = "all"  # which leads this person can see: all | team | own (see services/access.py)
+    _team_ids: list[uuid.UUID] | None = field(default=None, repr=False, compare=False)  # filled on first use
 
     def can(self, permission: str) -> bool:
         """The one question every permission check asks. The owner always holds everything."""
         return self.role == "owner" or permission in self.permissions
 
 
-def effective_permissions(db: Session, membership: OrganizationMember) -> tuple[frozenset[str], str]:
-    """(permissions, label) for one membership. Must run after bind_tenant (roles are a tenant table).
+LEAD_SCOPES = ("own", "team", "all")  # narrowest first
 
-    The owner is fixed. A custom role whose row is missing grants nothing (fail-closed)."""
+
+def clean_scope(value: str | None) -> str:
+    """Anything unknown becomes the narrowest scope (fail-closed)."""
+    return value if value in LEAD_SCOPES else "own"
+
+
+def effective_access(db: Session, membership: OrganizationMember) -> tuple[frozenset[str], str, str]:
+    """(permissions, label, lead scope) for one membership. Must run after bind_tenant (roles are a tenant table).
+
+    Owner, admin and manager always see every lead. A custom role carries its own scope; the built-in employee
+    role uses the company's employee setting. A custom role whose row is missing grants nothing (fail-closed)."""
     if membership.role == "owner" or membership.custom_role_id is None:
-        return builtin(membership.role), ROLE_LABELS.get(membership.role, membership.role.title())
+        scope = "all"
+        if membership.role == "employee":
+            scope = clean_scope(db.scalar(select(Organization.employee_lead_scope).where(Organization.id == membership.organization_id)))
+        return builtin(membership.role), ROLE_LABELS.get(membership.role, membership.role.title()), scope
     role = db.scalar(
         select(Role).where(Role.id == membership.custom_role_id, Role.organization_id == membership.organization_id)
     )
     if role is None:
-        return frozenset(), ROLE_LABELS["employee"]
-    return clean(role.permissions or []), role.name
+        return frozenset(), ROLE_LABELS["employee"], "own"
+    return clean(role.permissions or []), role.name, clean_scope(role.lead_scope)
+
+
+def effective_permissions(db: Session, membership: OrganizationMember) -> tuple[frozenset[str], str]:
+    perms, label, _ = effective_access(db, membership)
+    return perms, label
 
 
 def context_for(db: Session, user: Profile, membership: OrganizationMember) -> AuthContext:
-    perms, label = effective_permissions(db, membership)
+    perms, label, scope = effective_access(db, membership)
     return AuthContext(
         user=user,
         organization_id=membership.organization_id,
@@ -60,6 +79,7 @@ def context_for(db: Session, user: Profile, membership: OrganizationMember) -> A
         permissions=perms,
         role_label=label,
         custom_role_id=membership.custom_role_id,
+        lead_scope=scope,
     )
 
 
