@@ -68,5 +68,6 @@ def me_response(ctx: AuthContext, org: Organization) -> MeResponse:
         role=ctx.role,
         role_label=ctx.role_label,
         permissions=sorted(perms),
+        lead_scope=ctx.lead_scope,
         organization=organization_out(org),
     )

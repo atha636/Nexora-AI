@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, log_activity
+from app.services.assignment import Assigner, finish_new_lead
 from app.core.config import get_settings
 from app.db.models import Lead, OrganizationMember, Profile
 from app.schemas.lead import LeadCreate, LeadPriority, LeadStatus
@@ -313,8 +314,10 @@ def commit(db: Session, ctx: AuthContext, results: list[RowResult], on_duplicate
         raise ImportFileError(f"This would take you past the limit of {settings.max_leads_per_org} leads. Delete some leads or import fewer.")
 
     created: list[Lead] = []
+    assigner = Assigner(db, ctx.organization_id)
     for r in chosen:
         lead = Lead(**r.lead, organization_id=ctx.organization_id)  # type: ignore[arg-type]
+        finish_new_lead(db, ctx, lead, assigner)
         db.add(lead)
         created.append(lead)
     db.flush()

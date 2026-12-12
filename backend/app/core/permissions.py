@@ -26,6 +26,7 @@ class Permission:
 CATALOG: tuple[Permission, ...] = (
     Permission("leads.delete", "Delete leads", "Delete leads one by one or in bulk.", "Leads"),
     Permission("leads.import", "Import leads", "Upload CSV or Excel files of leads.", "Leads"),
+    Permission("teams.manage", "Manage teams", "Create teams, choose who is in them and set auto-assignment rules (needs full lead access).", "Leads"),
     Permission("forms.manage", "Manage lead forms", "Create, change and delete public lead-capture forms.", "Leads"),
     Permission("reports.export", "Export data", "Download leads and sales as CSV files.", "Leads"),
     Permission("goals.manage", "Manage sales goals", "Set, change and delete monthly sales goals.", "Sales"),
@@ -50,6 +51,7 @@ _MANAGER = frozenset(
     {
         "leads.delete",
         "leads.import",
+        "teams.manage",
         "forms.manage",
         "reports.export",
         "goals.manage",

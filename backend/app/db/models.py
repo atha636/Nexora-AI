@@ -60,6 +60,8 @@ class Organization(Base):
     # free-tier deployment needs no file storage. Deferred: only loaded when the logo itself is requested.
     logo_data: Mapped[bytes | None] = deferred(mapped_column(LargeBinary, nullable=True))
     logo_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Which leads the built-in "employee" role can see: all | team | own. Managers, admins and the owner always see all.
+    employee_lead_scope: Mapped[str] = mapped_column(String(10), default="all", server_default="all")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -115,9 +117,63 @@ class Role(Base):
     name: Mapped[str] = mapped_column(String(40))
     description: Mapped[str | None] = mapped_column(String(200), nullable=True)
     permissions: Mapped[list] = mapped_column(JSON, default=list)
+    lead_scope: Mapped[str] = mapped_column(String(10), default="all", server_default="all")  # all | team | own
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class Team(Base):
+    """A group of people, such as "Delhi sales". Leads can belong to a team, and a team can be all a person sees."""
+
+    __tablename__ = "teams"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "name", name="uq_team_org_name"),
+        Index("ix_teams_org", "organization_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    description: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class TeamMember(Base):
+    __tablename__ = "team_members"
+    __table_args__ = (
+        UniqueConstraint("team_id", "profile_id", name="uq_team_member"),
+        Index("ix_team_members_org_profile", "organization_id", "profile_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    team_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"))
+    profile_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AssignmentRule(Base):
+    """"When a new lead is from <city / source / priority>, give it to <team>." The first matching rule wins."""
+
+    __tablename__ = "assignment_rules"
+    __table_args__ = (
+        CheckConstraint("mode IN ('team','balanced')", name="ck_rule_mode"),
+        Index("ix_assignment_rules_org_pos", "organization_id", "position"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    position: Mapped[int] = mapped_column(default=0)
+    is_active: Mapped[bool] = mapped_column(default=True)
+    city: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    priority: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    team_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"))
+    mode: Mapped[str] = mapped_column(String(10), default="team")  # team: just file it under the team; balanced: + the least busy member
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Lead(Base):
@@ -151,6 +207,9 @@ class Lead(Base):
     )
     form_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("lead_forms.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    team_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(

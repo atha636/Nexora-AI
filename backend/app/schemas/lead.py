@@ -31,6 +31,7 @@ class LeadCreate(_LeadFields):
     status: LeadStatus = "new"
     priority: LeadPriority = "medium"
     assigned_to: uuid.UUID | None = None
+    team_id: uuid.UUID | None = None
     last_contacted_at: datetime | None = None
 
 
@@ -46,6 +47,7 @@ class LeadUpdate(_LeadFields):
     status: LeadStatus | None = None
     priority: LeadPriority | None = None
     assigned_to: uuid.UUID | None = None
+    team_id: uuid.UUID | None = None
     last_contacted_at: datetime | None = None
 
     @field_validator("name", "status", "priority", mode="after")
@@ -70,6 +72,7 @@ class LeadOut(BaseModel):
     status: str
     priority: str
     assigned_to: uuid.UUID | None
+    team_id: uuid.UUID | None = None
     last_contacted_at: datetime | None
     created_at: datetime
     updated_at: datetime
@@ -91,6 +94,7 @@ class BulkUpdate(BaseModel):
     status: LeadStatus | None = None
     priority: LeadPriority | None = None
     assigned_to: uuid.UUID | None = None
+    team_id: uuid.UUID | None = None
 
 
 class ActivityOut(BaseModel):

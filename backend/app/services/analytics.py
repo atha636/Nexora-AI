@@ -286,12 +286,12 @@ def _summary(action: str, details: dict | None) -> str:
     return base
 
 
-def recent_activity(db: Session, org_id: uuid.UUID, limit: int = 10) -> list[ActivityItem]:
+def recent_activity(db: Session, org_id: uuid.UUID, limit: int = 10, extra: list | None = None) -> list[ActivityItem]:
     rows = db.execute(
         select(ActivityLog, Profile.full_name)
         .outerjoin(Profile, Profile.id == ActivityLog.actor_id)
         # Sign-outs are noise on a business dashboard.
-        .where(ActivityLog.organization_id == org_id, ActivityLog.action != "auth.logout")
+        .where(ActivityLog.organization_id == org_id, ActivityLog.action != "auth.logout", *(extra or []))
         .order_by(ActivityLog.created_at.desc())
         .limit(limit)
     ).all()

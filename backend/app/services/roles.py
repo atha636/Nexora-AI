@@ -12,9 +12,10 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, effective_permissions
-from app.core.permissions import ALL, SENSITIVE, clean
-from app.db.models import OrganizationMember, Role
+from app.api.deps import AuthContext, clean_scope, effective_access
+from app.core.permissions import ALL, SENSITIVE, builtin, clean
+from app.db.models import Organization, OrganizationMember, Role
+from app.services.access import scope_rank
 
 MAX_CUSTOM_ROLES = 20
 
@@ -45,6 +46,7 @@ def check_can_change_role(ctx: AuthContext, role: Role) -> None:
     held = ALL if ctx.role == "owner" else ctx.permissions
     if not perms <= held:
         raise forbidden("You can't change a role that is more powerful than yours")
+    check_scope_not_wider(ctx, role.lead_scope)
 
 
 def get_role(db: Session, ctx: AuthContext, role_id: uuid.UUID) -> Role:
@@ -73,7 +75,43 @@ def member_counts(db: Session, organization_id: uuid.UUID) -> tuple[dict[str, in
 
 def check_can_change_member(db: Session, ctx: AuthContext, member: OrganizationMember) -> None:
     """You can't change someone who holds permissions you don't."""
-    perms, _ = effective_permissions(db, member)
+    perms, _, scope = effective_access(db, member)
     held = ALL if ctx.role == "owner" else ctx.permissions
-    if not perms <= held:
+    if not perms <= held or scope_rank(scope) > scope_rank(ctx.lead_scope):
         raise forbidden("You can't change someone with more access than you")
+
+
+def check_scope_not_wider(ctx: AuthContext, scope: str) -> None:
+    """You can't give (or change) a lead view that is wider than your own. Seeing less is always fine."""
+    if scope_rank(clean_scope(scope)) > scope_rank(ctx.lead_scope):
+        raise forbidden("You can't give someone wider lead access than you have yourself")
+
+
+def assignment_scope(db: Session, ctx: AuthContext, base: str, custom: Role | None) -> str:
+    """The lead view someone would get from this role assignment."""
+    if custom is not None:
+        return clean_scope(custom.lead_scope)
+    if base == "employee":
+        return clean_scope(db.scalar(select(Organization.employee_lead_scope).where(Organization.id == ctx.organization_id)))
+    return "all"
+
+
+def resolve_assignment(
+    db: Session, ctx: AuthContext, role: str | None, custom_role_id: uuid.UUID | None
+) -> tuple[str, Role | None]:
+    """(built-in role to store, custom role or None) for a new person or an invite, after every escalation rule.
+
+    Shared by "add a member", "change a member's role" and "invite by link", so none of them can be a side door."""
+    held = ALL if ctx.role == "owner" else ctx.permissions
+    if custom_role_id is not None:
+        custom = get_role(db, ctx, custom_role_id)
+        check_can_grant(ctx, clean(custom.permissions or []))
+        check_scope_not_wider(ctx, assignment_scope(db, ctx, "employee", custom))
+        return "employee", custom
+    if role == "admin" and ctx.role != "owner":
+        raise forbidden("Only the owner can make someone an admin")
+    base = role or "employee"
+    if not builtin(base) <= held:
+        raise forbidden("You can't give someone more access than you have")
+    check_scope_not_wider(ctx, assignment_scope(db, ctx, base, None))
+    return base, None

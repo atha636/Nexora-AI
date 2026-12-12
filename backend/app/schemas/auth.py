@@ -74,6 +74,7 @@ class MeResponse(BaseModel):
     role: str
     role_label: str = ""  # "Manager", or the name of the person's custom role
     permissions: list[str] = []  # what this person may do; the UI shows or hides things from this
+    lead_scope: str = "all"  # which leads this person can see: all | team | own
     organization: OrganizationOut
 
 

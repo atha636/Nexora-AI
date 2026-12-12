@@ -93,10 +93,10 @@ def score_many(db: Session, org_id: uuid.UUID, leads: list[Lead], now: datetime 
 MAX_SCORED = 2000  # keeps the "hot leads" list quick on a free-tier server
 
 
-def hot_leads(db: Session, org_id: uuid.UUID, limit: int = 8) -> list[HotLead]:
+def hot_leads(db: Session, org_id: uuid.UUID, limit: int = 8, extra: list | None = None) -> list[HotLead]:
     leads = list(
         db.scalars(
-            select(Lead).where(Lead.organization_id == org_id, Lead.status.notin_(("won", "lost")))
+            select(Lead).where(Lead.organization_id == org_id, Lead.status.notin_(("won", "lost")), *(extra or []))
             .order_by(Lead.updated_at.desc()).limit(MAX_SCORED)
         ).all()
     )
