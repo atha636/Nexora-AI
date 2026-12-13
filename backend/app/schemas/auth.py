@@ -65,6 +65,16 @@ class OrganizationOut(BaseModel):
     name: str
     brand_color: str | None = None
     logo_version: int | None = None  # set when the company has a logo; changes whenever the logo does
+    status: str = "active"  # "suspended" means the platform operator has switched the company off
+
+
+class SupportInfo(BaseModel):
+    """Present only while a platform operator is looking at this company in a read-only support session."""
+
+    session_id: uuid.UUID
+    expires_at: datetime
+    reason: str
+    operator_name: str
 
 
 class MeResponse(BaseModel):
@@ -75,6 +85,8 @@ class MeResponse(BaseModel):
     role_label: str = ""  # "Manager", or the name of the person's custom role
     permissions: list[str] = []  # what this person may do; the UI shows or hides things from this
     lead_scope: str = "all"  # which leads this person can see: all | team | own
+    is_platform_admin: bool = False  # platform staff only: shows the console in the menu
+    support: SupportInfo | None = None
     organization: OrganizationOut
 
 

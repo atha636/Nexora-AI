@@ -18,6 +18,7 @@ from sqlalchemy import (
     text,
     Uuid,
 )
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from app.db.session import Base
@@ -29,6 +30,8 @@ EMBEDDING_DIM = 384  # output size of all-MiniLM-L6-v2
 EmbeddingType = Vector(EMBEDDING_DIM).with_variant(JSON(), "sqlite")
 
 ROLES = ("owner", "admin", "manager", "employee")
+PLANS = ("free", "pro", "enterprise")
+ORG_STATUSES = ("active", "suspended")
 DOCUMENT_STATUSES = ("pending", "processing", "ready", "failed")
 DOCUMENT_TYPES = ("pdf", "docx", "txt")
 LEAD_STATUSES = ("new", "contacted", "qualified", "won", "lost")
@@ -52,6 +55,10 @@ def _in(column: str, values: tuple[str, ...]) -> str:
 
 class Organization(Base):
     __tablename__ = "organizations"
+    __table_args__ = (
+        CheckConstraint(_in("status", ORG_STATUSES), name="ck_org_status"),
+        CheckConstraint(_in("plan", PLANS), name="ck_org_plan"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120))
@@ -62,6 +69,15 @@ class Organization(Base):
     logo_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Which leads the built-in "employee" role can see: all | team | own. Managers, admins and the owner always see all.
     employee_lead_scope: Mapped[str] = mapped_column(String(10), default="all", server_default="all")
+    # Set by the platform operator (see api/v1/platform.py), never by the company itself.
+    status: Mapped[str] = mapped_column(String(12), default="active", server_default="active")
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    suspended_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    plan: Mapped[str] = mapped_column(String(12), default="free", server_default="free")
+    # Per-company overrides of the plan's limits. None = use the plan's number.
+    member_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    lead_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    document_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -77,6 +93,8 @@ class Profile(Base):
     totp_secret_enc: Mapped[str | None] = mapped_column(String(200), nullable=True)  # encrypted; see services/totp.py
     totp_enabled: Mapped[bool] = mapped_column(default=False)
     totp_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)  # newest code step already used
+    # Platform staff only. Can be set ONLY from the command line (python -m app.cli), never through the API.
+    is_platform_admin: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -121,6 +139,41 @@ class Role(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class SupportSession(Base):
+    """A platform operator's time-limited, read-only look inside one company. Always has a stated reason."""
+
+    __tablename__ = "support_sessions"
+    __table_args__ = (Index("ix_support_sessions_org", "organization_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    admin_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    reason: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PlatformAuditLog(Base):
+    """Everything a platform operator does, kept even if the person or the company is later deleted."""
+
+    __tablename__ = "platform_audit_log"
+    __table_args__ = (
+        Index("ix_platform_audit_org", "organization_id", "created_at"),
+        Index("ix_platform_audit_created", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    actor_email: Mapped[str] = mapped_column(String(254))
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    organization_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    session_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    action: Mapped[str] = mapped_column(String(60))
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Team(Base):

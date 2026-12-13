@@ -29,9 +29,51 @@ def _apply(db: Session, org: str) -> None:
 
 @event.listens_for(Session, "after_begin")
 def _set_tenant_on_begin(session: Session, transaction, connection) -> None:
+    if connection.dialect.name != "postgresql":
+        return
     org = session.info.get(_KEY)
-    if org and connection.dialect.name == "postgresql":
+    if org:
         connection.execute(text("SELECT set_config('app.current_org', :org, true)"), {"org": org})
+    if session.info.get(_PLATFORM):
+        connection.execute(text("SELECT set_config('app.platform', 'on', true)"))
+    if session.info.get(READ_ONLY):
+        connection.execute(text("SET TRANSACTION READ ONLY"))  # the database itself refuses writes (belt and braces)
+
+
+_PLATFORM = "platform_console"
+READ_ONLY = "read_only_session"
+
+
+def bind_platform(db: Session) -> None:
+    """For the platform console only: lets this session COUNT rows across companies (SELECT-only RLS policies
+    `platform_read`). Transaction-local, set by one dependency (get_platform_admin) after checking the caller."""
+    db.info[_PLATFORM] = True
+    if db.get_bind().dialect.name == "postgresql" and db.in_transaction():
+        db.execute(text("SELECT set_config('app.platform', 'on', true)"))
+
+
+class ReadOnlySession(Exception):
+    pass
+
+
+def make_read_only(db: Session) -> None:
+    """A support session must not change anything. Enforced three ways: the HTTP method (in deps), this session
+    (any insert/update/delete or flush is refused, on any database) and, on Postgres, a READ ONLY transaction."""
+    db.info[READ_ONLY] = True
+    if db.get_bind().dialect.name == "postgresql" and db.in_transaction():
+        db.execute(text("SET TRANSACTION READ ONLY"))
+
+
+@event.listens_for(Session, "before_flush")
+def _refuse_flush_when_read_only(session: Session, flush_context, instances) -> None:
+    if session.info.get(READ_ONLY) and (session.new or session.dirty or session.deleted):
+        raise ReadOnlySession("This is a read-only support view")
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _refuse_writes_when_read_only(state) -> None:
+    if state.session.info.get(READ_ONLY) and (state.is_insert or state.is_update or state.is_delete):
+        raise ReadOnlySession("This is a read-only support view")
 
 
 def bind_public_slug(db: Session, slug: str) -> None:

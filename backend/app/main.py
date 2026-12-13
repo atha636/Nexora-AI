@@ -6,7 +6,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import account, agent, ai_quality, lead_import, two_factor, lead_forms, public_forms, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, invites, roles, teams, leads, notifications, observability, sales, tasks, reports, team, views, workflows
+from app.db.tenancy import ReadOnlySession
+from app.api.v1 import account, agent, ai_quality, lead_import, two_factor, lead_forms, public_forms, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, invites, platform, roles, teams, leads, notifications, observability, sales, tasks, reports, team, views, workflows
 from app.core.config import get_settings
 from app.core.logging_safety import install_redaction
 from app.db.session import get_session_factory
@@ -62,6 +63,12 @@ async def security_headers(request: Request, call_next):
     return response
 
 
+@app.exception_handler(ReadOnlySession)
+async def read_only_refused(request: Request, exc: ReadOnlySession):
+    """A support view tried to change something (for example a page that writes while it loads). Refused."""
+    return JSONResponse({"detail": "A support view is read-only"}, status_code=403)
+
+
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception):
     """Anything unexpected becomes a generic 500. Details go to the (redacted) log, never to the client."""
@@ -101,6 +108,7 @@ for r in (
     teams.router,
     teams.rules_router,
     invites.public_router,
+    platform.router,
     account.router,
     lead_import.router,  # before leads.router: /leads/import/... must not be read as a lead id
     lead_notes.router,  # /leads/{id}/notes

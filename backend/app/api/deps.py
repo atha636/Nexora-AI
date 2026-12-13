@@ -1,16 +1,26 @@
 import uuid
 from dataclasses import dataclass, field
 
-from fastapi import Depends, HTTPException, status
+from datetime import datetime, timezone
+
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, decode_support_token
 from app.core.permissions import ROLE_LABELS, builtin, clean
-from app.db.models import ActivityLog, Organization, OrganizationMember, Profile, Role
+from app.db.models import (
+    ActivityLog,
+    Organization,
+    OrganizationMember,
+    PlatformAuditLog,
+    Profile,
+    Role,
+    SupportSession,
+)
 from app.db.session import get_db
-from app.db.tenancy import bind_tenant
+from app.db.tenancy import bind_platform, bind_tenant, make_read_only
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -33,6 +43,7 @@ class AuthContext:
     custom_role_id: uuid.UUID | None = None
     lead_scope: str = "all"  # which leads this person can see: all | team | own (see services/access.py)
     _team_ids: list[uuid.UUID] | None = field(default=None, repr=False, compare=False)  # filled on first use
+    support_session: SupportSession | None = None  # set when a platform operator is looking in, read-only
 
     def can(self, permission: str) -> bool:
         """The one question every permission check asks. The owner always holds everything."""
@@ -91,12 +102,58 @@ def _unauthorized() -> HTTPException:
     )
 
 
-def get_auth_context(
-    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
-) -> AuthContext:
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+SUSPENDED_MESSAGE = "This company's account is suspended. Please contact Nexora support."
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)  # SQLite hands back naive datetimes
+
+
+def _support_context(request: Request, db: Session, admin_id: str, session_id: str) -> AuthContext:
+    """A platform operator's read-only view of one company. Checked on EVERY request, not only when it starts:
+    the session must still be open and unexpired, and the operator must still be a platform admin with 2FA."""
+    try:
+        sess = db.get(SupportSession, uuid.UUID(session_id))
+    except ValueError:
+        raise _unauthorized()
+    now = datetime.now(timezone.utc)
+    if sess is None or str(sess.admin_id) != admin_id or sess.ended_at is not None or _aware(sess.expires_at) <= now:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This support session has ended", headers={"WWW-Authenticate": "Bearer"})
+    admin = db.get(Profile, sess.admin_id)
+    org = db.get(Organization, sess.organization_id)
+    if admin is None or org is None or not admin.is_platform_admin or not admin.totp_enabled:
+        raise _unauthorized()
+    if request.method not in SAFE_METHODS:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A support view is read-only")
+    # Record the request in the platform audit log (and commit it) BEFORE the session turns read-only.
+    # Paths only, never query strings or bodies, so the log itself holds no customer data.
+    db.add(
+        PlatformAuditLog(
+            actor_id=admin.id, actor_email=admin.email, organization_id=org.id, organization_name=org.name,
+            session_id=sess.id, action="support.request", details={"method": request.method, "path": request.url.path},
+        )
+    )
+    db.commit()
+    bind_tenant(db, org.id)
+    make_read_only(db)
+    return AuthContext(
+        user=admin,
+        organization_id=org.id,
+        role="admin",  # can look at everything an admin can; every write is refused (see tenancy.make_read_only)
+        permissions=builtin("admin"),
+        role_label="Support (read-only)",
+        lead_scope="all",
+        support_session=sess,
+    )
+
+
+def _resolve_context(request: Request, creds: HTTPAuthorizationCredentials | None, db: Session, allow_suspended: bool) -> AuthContext:
     if creds is None:
         raise _unauthorized()
+    support = decode_support_token(creds.credentials)
+    if support is not None:
+        return _support_context(request, db, *support)
     sub = decode_access_token(creds.credentials)
     if sub is None:
         raise _unauthorized()
@@ -117,7 +174,58 @@ def get_auth_context(
     if membership is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "No organization membership")
     bind_tenant(db, membership.organization_id)
+    if not allow_suspended:
+        org = db.get(Organization, membership.organization_id)
+        if org is not None and org.status == "suspended":
+            raise HTTPException(status.HTTP_403_FORBIDDEN, SUSPENDED_MESSAGE)
     return context_for(db, user, membership)
+
+
+def get_auth_context(
+    request: Request,
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> AuthContext:
+    return _resolve_context(request, creds, db, allow_suspended=False)
+
+
+def get_auth_context_allow_suspended(
+    request: Request,
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> AuthContext:
+    """Only for "who am I": a suspended company's people can still sign in and be told WHY nothing works."""
+    return _resolve_context(request, creds, db, allow_suspended=True)
+
+
+@dataclass
+class PlatformContext:
+    user: Profile
+
+
+def get_platform_admin(
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> PlatformContext:
+    """The platform console's only way in. A normal login token (support tokens are refused here), an account that
+    was promoted from the command line, and two-factor switched on. Everyone else gets 404, as if it didn't exist."""
+    if creds is None:
+        raise _unauthorized()
+    sub = decode_access_token(creds.credentials)
+    if sub is None:
+        raise _unauthorized()
+    try:
+        user = db.get(Profile, uuid.UUID(sub))
+    except ValueError:
+        raise _unauthorized()
+    if user is None:
+        raise _unauthorized()
+    if not user.is_platform_admin:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    if not user.totp_enabled:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Turn on two-factor sign-in (Settings → Security) before using the platform console")
+    bind_platform(db)
+    return PlatformContext(user=user)
 
 
 def require_role(minimum: str):

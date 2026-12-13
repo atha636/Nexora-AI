@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, log_activity
 from app.services.assignment import Assigner, finish_new_lead
+from app.services.plans import ensure_room
 from app.core.config import get_settings
 from app.db.models import Lead, OrganizationMember, Profile
 from app.schemas.lead import LeadCreate, LeadPriority, LeadStatus
@@ -313,6 +314,7 @@ def commit(db: Session, ctx: AuthContext, results: list[RowResult], on_duplicate
     if have + len(chosen) > settings.max_leads_per_org:
         raise ImportFileError(f"This would take you past the limit of {settings.max_leads_per_org} leads. Delete some leads or import fewer.")
 
+    ensure_room(db, ctx.organization_id, "leads", adding=len(chosen))  # the company's plan limit
     created: list[Lead] = []
     assigner = Assigner(db, ctx.organization_id)
     for r in chosen:

@@ -102,3 +102,20 @@ def decode_mfa_token(token: str) -> str | None:
         return None
     sub = payload.get("sub")
     return sub if payload.get("purpose") == "mfa" and isinstance(sub, str) else None
+
+def create_support_token(admin_id: str, session_id: str, expires_at: datetime) -> str:
+    """A platform operator's read-only pass into ONE company, valid until the session expires.
+    purpose="support" means decode_access_token() rejects it, so it can never be used as a normal login."""
+    payload = {"sub": admin_id, "sid": session_id, "purpose": "support", "iat": datetime.now(timezone.utc), "exp": expires_at}
+    return jwt.encode(payload, get_settings().secret_key, algorithm=ALGORITHM)
+
+
+def decode_support_token(token: str) -> tuple[str, str] | None:
+    """(admin id, session id), or None if this is not a valid support token."""
+    try:
+        payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("purpose") != "support" or not isinstance(payload.get("sub"), str) or not isinstance(payload.get("sid"), str):
+        return None
+    return payload["sub"], payload["sid"]
