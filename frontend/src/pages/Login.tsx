@@ -96,9 +96,10 @@ export default function Login() {
 
   return (
     <AuthShell title="Welcome back" subtitle="Sign in to your workspace.">
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <TextField label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
+      <form onSubmit={onSubmit} className="max-w-sm space-y-3" noValidate>
+        <TextField compact label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
         <TextField
+          compact
           label="Password"
           type="password"
           autoComplete="current-password"

@@ -80,4 +80,15 @@ describe('login with two-factor', () => {
     await waitFor(() => expect(st.token).toBe('real'))
     expect(screen.queryByLabelText('Authentication code')).toBeNull()
   })
+
+  it('has an eye button that shows and hides the password', async () => {
+    const user = userEvent.setup()
+    setup()
+    const box = screen.getByLabelText('Password')
+    expect(box).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(box).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(box).toHaveAttribute('type', 'password')
+  })
 })
