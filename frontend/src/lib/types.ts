@@ -26,6 +26,17 @@ export interface User {
   /** Which leads this person can see. The server enforces it; the screens only explain it. */
   lead_scope: LeadScope
   organization: Organization
+  /** Platform operators (set from the command line only) get the console. The server decides; this only shows the link. */
+  is_platform_admin: boolean
+  /** Present only while a platform operator is looking at this company read-only. */
+  support: SupportInfo | null
+}
+
+export interface SupportInfo {
+  session_id: string
+  expires_at: string
+  reason: string
+  operator_name: string
 }
 
 export interface Organization {
@@ -34,6 +45,7 @@ export interface Organization {
   brand_color: string | null
   /** Set when the company has a logo; changes whenever the logo does (used to refresh the cached image). */
   logo_version: number | null
+  status: 'active' | 'suspended'
 }
 
 export interface Invite {
@@ -1001,4 +1013,101 @@ export interface ApplyResult {
   matched: number
   unmatched: number
   by_rule: { rule_id: string; name: string; count: number }[]
+}
+
+
+// ---------- platform console ----------
+export type PlanName = 'free' | 'pro' | 'enterprise'
+export type LimitKey = 'members' | 'leads' | 'documents'
+export interface LimitInfo {
+  used: number
+  /** null = no limit */
+  limit: number | null
+  overridden: boolean
+}
+export interface PlanUsage {
+  plan: PlanName
+  plan_label: string
+  usage: Record<LimitKey, LimitInfo>
+}
+export interface OwnerRef {
+  id: string
+  full_name: string
+  email: string
+}
+export interface CompanyRow {
+  id: string
+  name: string
+  status: 'active' | 'suspended'
+  plan: PlanName
+  created_at: string
+  owner: OwnerRef | null
+  members: number
+  leads: number
+  documents: number
+  last_activity: string | null
+}
+export interface CompanyList {
+  items: CompanyRow[]
+  total: number
+  page: number
+  page_size: number
+}
+export interface AuditEntry {
+  id: string
+  created_at: string
+  actor_email: string
+  action: string
+  organization_id: string | null
+  organization_name: string | null
+  details: Record<string, unknown> | null
+}
+export interface AuditList {
+  items: AuditEntry[]
+  total: number
+}
+export interface CompanyDetail {
+  id: string
+  name: string
+  status: 'active' | 'suspended'
+  suspended_at: string | null
+  suspended_reason: string | null
+  plan: PlanName
+  plan_label: string
+  created_at: string
+  owners: OwnerRef[]
+  usage: Record<LimitKey, LimitInfo>
+  last_activity: string | null
+  recent_audit: AuditEntry[]
+}
+export interface PlanChange {
+  plan?: PlanName
+  member_limit?: number | null
+  lead_limit?: number | null
+  document_limit?: number | null
+}
+export interface ViewSession {
+  session_id: string
+  token: string
+  expires_at: string
+  organization_id: string
+  organization_name: string
+}
+export interface PlatformOverview {
+  companies: number
+  active: number
+  suspended: number
+  new_last_30_days: number
+  members: number
+  leads: number
+  by_plan: Record<string, number>
+  open_support_sessions: number
+}
+export interface SupportAccessEntry {
+  id: string
+  admin_name: string
+  reason: string
+  started_at: string
+  expires_at: string
+  ended_at: string | null
 }

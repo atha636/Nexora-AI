@@ -17,6 +17,10 @@ import Settings from './pages/Settings'
 import Goals from './pages/Goals'
 import Roles from './pages/Roles'
 import Teams from './pages/Teams'
+import Platform from './pages/Platform'
+import PlatformAudit from './pages/PlatformAudit'
+import PlatformCompany from './pages/PlatformCompany'
+import PlatformGuard from './components/platform/PlatformGuard'
 import LeadForms from './pages/LeadForms'
 import AcceptInvite from './pages/AcceptInvite'
 import PublicForm from './pages/PublicForm'
@@ -62,6 +66,11 @@ export default function App() {
           <Route path="teams" element={<Teams />} />
           <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
+          <Route element={<PlatformGuard />}>
+            <Route path="platform" element={<Platform />} />
+            <Route path="platform/companies/:id" element={<PlatformCompany />} />
+            <Route path="platform/audit" element={<PlatformAudit />} />
+          </Route>
           <Route path="*" element={<ComingSoon title="Page not found" />} />
         </Route>
       </Route>

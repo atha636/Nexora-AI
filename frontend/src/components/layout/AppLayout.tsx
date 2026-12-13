@@ -1,4 +1,5 @@
 import CompanyLogo from '../company/CompanyLogo'
+import SupportBanner from '../platform/SupportBanner'
 import { Logo } from '../ui/Logo'
 import CommandPalette from './CommandPalette'
 import NotificationBell from './NotificationBell'
@@ -27,6 +28,7 @@ import {
   ListChecks,
   MessageSquare,
   Search,
+  ShieldAlert,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -73,6 +75,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <p className="text-[11px] text-slate-500">Nexora AI</p>
         </div>
       </div>
+      {user?.is_platform_admin && !user.support && (
+        <NavLink to="/platform" onClick={onNavigate} className={({ isActive }) => `mb-2 flex items-center gap-3 rounded-lg border border-brand/30 px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-brand/20 text-white' : 'text-brand hover:bg-navy-700'}`}>
+          <ShieldAlert className="h-4 w-4" aria-hidden /> Platform console
+        </NavLink>
+      )}
       {nav.filter((n) => !n.perms || n.perms.some((p) => can(p))).map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
@@ -126,7 +133,9 @@ export default function AppLayout() {
   }, [])
 
   return (
-    <div className="flex h-full print:block print:h-auto">
+    <div className="flex h-full flex-col print:block print:h-auto">
+      <SupportBanner />
+      <div className="flex min-h-0 flex-1 print:block">
       <aside className="hidden w-64 shrink-0 border-r border-line bg-navy-900 lg:block print:!hidden">
         <Sidebar />
       </aside>
@@ -208,6 +217,7 @@ export default function AppLayout() {
             <Outlet />
           </div>
         </main>
+      </div>
       </div>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <ProductTour />

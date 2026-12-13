@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const s = vi.hoisted(() => ({
   role: 'admin' as string,
-  org: { id: 'o1', name: 'Acme', brand_color: null as string | null, logo_version: null as number | null },
+  org: { id: 'o1', name: 'Acme', brand_color: null as string | null, logo_version: null as number | null, status: 'active' as const },
   calls: [] as unknown[],
   invites: [] as unknown[],
   accepted: null as unknown,
@@ -61,7 +61,7 @@ const wrap = (ui: React.ReactNode, path = '/') =>
 
 beforeEach(() => {
   s.role = 'admin'
-  s.org = { id: 'o1', name: 'Acme', brand_color: null, logo_version: null }
+  s.org = { id: 'o1', name: 'Acme', brand_color: null, logo_version: null, status: 'active' as const }
   s.calls = []
   s.invites = []
   s.accepted = null

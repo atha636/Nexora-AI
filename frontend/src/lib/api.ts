@@ -77,6 +77,14 @@ import type {
   ChatTurn,
   LeadAnswer,
   ViewFilters,
+  AuditList,
+  CompanyDetail,
+  CompanyList,
+  PlanChange,
+  PlanUsage,
+  PlatformOverview,
+  SupportAccessEntry,
+  ViewSession,
 } from './types'
 
 const TOKEN_KEY = 'nexora_token'
@@ -105,6 +113,42 @@ export const tokenStore = {
   },
 }
 
+/**
+ * A platform operator "viewing as" a company holds a short-lived read-only token. It lives in sessionStorage, so it
+ * belongs to this browser tab only and disappears when the tab closes; the operator's own login stays in localStorage.
+ */
+const SUPPORT_KEY = 'nexora_support'
+export interface StoredSupport {
+  token: string
+  session_id: string
+  expires_at: string
+  organization_name: string
+}
+export const supportStore = {
+  get: (): StoredSupport | null => {
+    try {
+      const raw = sessionStorage.getItem(SUPPORT_KEY)
+      return raw ? (JSON.parse(raw) as StoredSupport) : null
+    } catch {
+      return null
+    }
+  },
+  set: (s: StoredSupport) => {
+    try {
+      sessionStorage.setItem(SUPPORT_KEY, JSON.stringify(s))
+    } catch {
+      /* storage unavailable: the view simply won't start */
+    }
+  },
+  clear: () => {
+    try {
+      sessionStorage.removeItem(SUPPORT_KEY)
+    } catch {
+      /* ignore */
+    }
+  },
+}
+
 // Render's free tier sleeps after inactivity; the first request can take ~30-60s.
 // A generous timeout lets the UI show a "waking up" state instead of failing instantly.
 export const api = axios.create({
@@ -113,7 +157,9 @@ export const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  const token = tokenStore.get()
+  // Console calls always use the operator's own login; everything else uses the support token while one is open.
+  const support = (config.url ?? '').startsWith('/platform') ? null : supportStore.get()
+  const token = support?.token ?? tokenStore.get()
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -125,6 +171,12 @@ api.interceptors.response.use(
   (error) => {
     // A 401 on any call except login/signup means the session expired.
     const url: string = error?.config?.url ?? ''
+    if (error?.response?.status === 401 && supportStore.get() && !url.startsWith('/platform')) {
+      // The support view ended or ran out: go back to the console. The operator's own login is untouched.
+      supportStore.clear()
+      window.location.assign('/platform')
+      return Promise.reject(error)
+    }
     if (error?.response?.status === 401 && !url.startsWith('/auth/login') && !url.startsWith('/auth/signup')) {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
     }
@@ -520,4 +572,24 @@ export const auditApi = {
     const name = /filename="([^"]+)"/.exec(String(res.headers['content-disposition'] ?? ''))?.[1] ?? 'nexora-audit.csv'
     return { blob: res.data, name, truncated: res.headers['x-export-truncated'] === 'true' }
   },
+}
+
+// ---------- platform console (operators only; the server refuses everyone else) ----------
+export const platformApi = {
+  overview: async () => (await api.get<PlatformOverview>('/platform/overview')).data,
+  companies: async (p: { q?: string; status?: string; plan?: string; page?: number; page_size?: number }) =>
+    (await api.get<CompanyList>('/platform/companies', { params: p })).data,
+  company: async (id: string) => (await api.get<CompanyDetail>(`/platform/companies/${id}`)).data,
+  changePlan: async (id: string, body: PlanChange) => (await api.patch<CompanyDetail>(`/platform/companies/${id}/plan`, body)).data,
+  suspend: async (id: string, reason: string) => (await api.post<CompanyDetail>(`/platform/companies/${id}/suspend`, { reason })).data,
+  unsuspend: async (id: string) => (await api.post<CompanyDetail>(`/platform/companies/${id}/unsuspend`)).data,
+  startView: async (id: string, reason: string) => (await api.post<ViewSession>(`/platform/companies/${id}/view-sessions`, { reason })).data,
+  endView: async (sessionId: string) => api.post(`/platform/view-sessions/${sessionId}/end`),
+  audit: async (p: { company_id?: string; action?: string; include_requests?: boolean; limit?: number }) =>
+    (await api.get<AuditList>('/platform/audit', { params: p })).data,
+}
+
+export const planApi = {
+  usage: async () => (await api.get<PlanUsage>('/account/plan')).data,
+  supportAccess: async () => (await api.get<SupportAccessEntry[]>('/account/support-access')).data,
 }

@@ -15,6 +15,7 @@ const team = [
 ]
 vi.mock('../lib/api', () => ({
   errorMessage: (e: unknown) => String(e),
+  planApi: { usage: async () => ({ plan: 'free', plan_label: 'Free', usage: { members: { used: 1, limit: 10, overridden: false }, leads: { used: 0, limit: 1000, overridden: false }, documents: { used: 0, limit: 25, overridden: false } } }), supportAccess: async () => [] },
   authApi: { team: async () => team },
   rolesApi: { overview: async () => ({ builtin: [], custom: [], catalog: [], you_can_grant_sensitive: true }), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
   accountApi: { updateProfile: vi.fn(), changePassword: vi.fn(), renameOrganization: vi.fn(), updateOrganization: vi.fn(), uploadLogo: vi.fn(), removeLogo: vi.fn(), logoBlob: vi.fn() },

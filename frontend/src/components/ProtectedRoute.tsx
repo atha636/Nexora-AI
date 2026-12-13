@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import Suspended from '../pages/Suspended'
 import { Skeleton } from './ui/Card'
 
 export default function ProtectedRoute() {
@@ -18,5 +19,7 @@ export default function ProtectedRoute() {
     )
   }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  // A suspended company sees one calm screen. Operators looking in through a support view still get through.
+  if (user.organization.status === 'suspended' && !user.support && !location.pathname.startsWith('/platform')) return <Suspended />
   return <Outlet />
 }
