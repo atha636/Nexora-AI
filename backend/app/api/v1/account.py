@@ -7,10 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.core.security import hash_password, verify_password
-from app.db.models import Organization
+from sqlalchemy import select
+
+from app.db.models import Organization, Profile, SupportSession
 from app.db.session import get_db
 from app.schemas.account import OrganizationUpdate, PasswordChange, ProfileUpdate
 from app.schemas.auth import MeResponse
+from app.schemas.platform import LimitInfo, PlanUsage, SupportAccessEntry
+from app.services import plans
 from app.services.branding import MAX_LOGO_BYTES, LogoError, clean_logo, me_response
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -102,3 +106,30 @@ def remove_logo(ctx: AuthContext = Depends(require_permission("settings.manage")
     log_activity(db, ctx, entity_type="organization", entity_id=org.id, action="organization.logo_removed")
     db.commit()
     return _me(ctx, org)
+
+
+@router.get("/plan", response_model=PlanUsage)
+def my_plan(ctx: AuthContext = Depends(require_permission("settings.manage")), db: Session = Depends(get_db)) -> PlanUsage:
+    """The company's plan and how much of each limit it has used."""
+    org = db.get(Organization, ctx.organization_id)
+    usage = {
+        r: LimitInfo(used=v["used"], limit=v["limit"], overridden=getattr(org, plans._OVERRIDE[r]) is not None)
+        for r, v in plans.usage(db, org).items()
+    }
+    return PlanUsage(plan=org.plan, plan_label=plans.PLANS.get(org.plan, plans.PLANS["free"]).label, usage=usage)
+
+
+@router.get("/support-access", response_model=list[SupportAccessEntry])
+def support_access(ctx: AuthContext = Depends(require_permission("settings.manage")), db: Session = Depends(get_db)) -> list[SupportAccessEntry]:
+    """Every time Nexora support has looked inside this company: who, why and when. Nothing is hidden from you."""
+    rows = db.execute(
+        select(SupportSession, Profile.full_name)
+        .join(Profile, Profile.id == SupportSession.admin_id)
+        .where(SupportSession.organization_id == ctx.organization_id)
+        .order_by(SupportSession.created_at.desc())
+        .limit(50)
+    ).all()
+    return [
+        SupportAccessEntry(id=s.id, admin_name=name, reason=s.reason, started_at=s.created_at, expires_at=s.expires_at, ended_at=s.ended_at)
+        for s, name in rows
+    ]

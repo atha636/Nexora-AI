@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context, log_activity
+from app.api.deps import AuthContext, get_auth_context, get_auth_context_allow_suspended, log_activity
 from app.core.config import get_settings
 from app.db.tenancy import bind_tenant
 from app.core.ratelimit import rate_limit
@@ -87,7 +87,7 @@ def logout(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(g
 
 
 @router.get("/me", response_model=MeResponse)
-def me(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> MeResponse:
+def me(ctx: AuthContext = Depends(get_auth_context_allow_suspended), db: Session = Depends(get_db)) -> MeResponse:
     org = db.get(Organization, ctx.organization_id)
     return me_response(ctx, org)
 

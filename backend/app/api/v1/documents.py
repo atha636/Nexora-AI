@@ -27,6 +27,7 @@ from app.services import safe_fetch
 from app.services.extraction import ExtractionError, FileTooLarge, safe_filename, validate_upload
 from app.services.web_text import html_to_text
 from app.services.search import search_chunks
+from app.services.plans import ensure_room
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -53,6 +54,7 @@ def _store_document(db, ctx, background_tasks, embedder, session_factory, filena
             f"Document limit reached ({settings.max_documents_per_org}). Delete a document first.",
         )
 
+    ensure_room(db, ctx.organization_id, "documents")  # the company's plan limit
     doc = Document(
         organization_id=ctx.organization_id,
         uploaded_by=ctx.user.id,

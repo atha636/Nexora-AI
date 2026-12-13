@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.services.assignment import Assigner
+from app.services.plans import ensure_room
 from app.core.config import get_settings
 from app.core.ratelimit import client_ip, limiter, too_many
 from app.db.models import ActivityLog, Lead, LeadForm, LeadNote, Organization
@@ -29,6 +30,9 @@ def _find(db: Session, slug: str) -> LeadForm:
     if form is None:
         raise NOT_FOUND
     bind_tenant(db, form.organization_id)  # from here on, only this form's organization is visible
+    org = db.get(Organization, form.organization_id)
+    if org is None or org.status == "suspended":
+        raise NOT_FOUND  # a suspended company's forms look switched off
     return form
 
 
@@ -106,6 +110,10 @@ def submit(slug: str, body: PublicSubmit, request: Request, db: Session = Depend
     total = db.scalar(select(func.count()).select_from(Lead).where(Lead.organization_id == form.organization_id)) or 0
     if total >= get_settings().max_leads_per_org:
         raise HTTPException(503, "This form isn't accepting submissions right now.")
+    try:
+        ensure_room(db, form.organization_id, "leads")
+    except HTTPException:  # the company's plan is full; the visitor is told nothing about plans
+        raise HTTPException(503, "This form isn't accepting submissions right now.") from None
 
     lead = Lead(
         organization_id=form.organization_id, name=name, email=email, phone=phone, company=company, city=city,

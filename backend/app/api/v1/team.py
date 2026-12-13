@@ -10,6 +10,7 @@ from app.schemas.account import RoleUpdate
 from app.schemas.auth import TeamMemberCreate, TeamMemberOut
 from app.core.permissions import ALL, ROLE_LABELS, builtin, clean
 from app.services import roles as rules
+from app.services.plans import ensure_room
 import uuid
 
 router = APIRouter(prefix="/team", tags=["team"])
@@ -56,6 +57,7 @@ def add_member(
     if db.scalar(select(Profile).where(Profile.email == body.email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
     base, custom = _resolve_assignment(db, ctx, body.role, body.custom_role_id)
+    ensure_room(db, ctx.organization_id, "members")  # the company's plan limit
     user = Profile(
         email=body.email,
         full_name=body.full_name,

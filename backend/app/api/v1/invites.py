@@ -23,6 +23,7 @@ from app.core.security import create_access_token, hash_password
 from app.core.permissions import ROLE_LABELS, clean
 from app.db.models import ActivityLog, Invitation, Organization, OrganizationMember, Profile, Role
 from app.services import roles as rules
+from app.services.plans import ensure_room
 from app.db.session import get_db
 from app.db.tenancy import bind_invite_hash, bind_tenant
 from app.schemas.auth import (
@@ -104,6 +105,7 @@ def create_invite(
         )
     ):
         old.revoked_at = now
+    ensure_room(db, ctx.organization_id, "members")  # a pending invitation holds a seat, like a member
 
     token = secrets.token_urlsafe(32)
     inv = Invitation(
@@ -158,10 +160,17 @@ def _usable(db: Session, token: str) -> Invitation:
     return inv
 
 
+def _refuse_if_suspended(db: Session, organization_id) -> None:
+    org = db.get(Organization, organization_id)
+    if org is None or org.status == "suspended":
+        raise _NOT_FOUND  # a suspended company's links look like dead links
+
+
 @public_router.get("/{token}", response_model=InviteInfo, dependencies=[Depends(rate_limit("invite_view", 30))])
 def view_invite(token: str, db: Session = Depends(get_db)) -> InviteInfo:
     inv = _usable(db, token)
     bind_tenant(db, inv.organization_id)
+    _refuse_if_suspended(db, inv.organization_id)
     org = db.get(Organization, inv.organization_id)
     return InviteInfo(organization_name=org.name, email=inv.email, role=inv.role, role_label=_label(db, inv))
 
@@ -175,6 +184,8 @@ def view_invite(token: str, db: Session = Depends(get_db)) -> InviteInfo:
 def accept_invite(token: str, body: InviteAccept, db: Session = Depends(get_db)) -> TokenResponse:
     inv = _usable(db, token)
     bind_tenant(db, inv.organization_id)  # from here on, only the inviting organization is visible
+    _refuse_if_suspended(db, inv.organization_id)
+    ensure_room(db, inv.organization_id, "members", adding=0)  # this invite already holds its seat
     if db.scalar(select(Profile).where(Profile.email == inv.email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists. Sign in instead.")
     user = Profile(email=inv.email, full_name=body.full_name, password_hash=hash_password(body.password))

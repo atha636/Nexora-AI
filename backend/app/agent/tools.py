@@ -24,8 +24,10 @@ from sqlalchemy.orm import Session
 from app.analyst.engine import run_query
 from app.analyst.spec import AnalyticsError, AnalyticsQuery
 from app.api.deps import ROLE_RANK, AuthContext, log_activity
+from fastapi import HTTPException
 from app.services.access import lead_conditions, visible_lead
 from app.services.assignment import Assigner, finish_new_lead
+from app.services.plans import ensure_room
 from app.core.config import get_settings
 from app.db.models import EmailDraft, Lead, Organization, Workflow, WorkflowExecution
 from app.schemas.lead import LeadCreate, LeadPriority, LeadStatus, LeadUpdate
@@ -206,6 +208,10 @@ def create_lead(tc: ToolContext, a: CreateLeadArgs) -> ToolResult:
         payload = LeadCreate(**a.model_dump(exclude_none=True))  # same validation as the CRM API
     except ValidationError as e:
         raise ToolError(_first_error(e)) from None
+    try:
+        ensure_room(tc.db, tc.auth.organization_id, "leads")  # the company's plan limit
+    except HTTPException as e:
+        raise ToolError(str(e.detail)) from None
     lead = Lead(**payload.model_dump(), organization_id=tc.auth.organization_id)
     finish_new_lead(tc.db, tc.auth, lead, Assigner(tc.db, tc.auth.organization_id))  # same team rules as the CRM screen
     tc.db.add(lead)
