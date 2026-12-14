@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { errorMessage } from '../../lib/api'
 import { fromDateInput, titleCase, toDateInput } from '../../lib/format'
-import { LEAD_PRIORITIES, LEAD_STATUSES, type Lead, type LeadInput, type Team, type TeamMember } from '../../lib/types'
+import { LEAD_PRIORITIES, LEAD_STATUSES, type CustomField, type CustomValue, type Lead, type LeadInput, type Team, type TeamMember } from '../../lib/types'
 import { Button } from '../ui/Button'
 import { SelectField, TextField } from '../ui/Field'
 
@@ -23,12 +23,56 @@ const schema = z.object({
 })
 type Values = z.infer<typeof schema>
 
+/** Blank boxes clear the value; numbers become numbers; a ticked box is true and an unticked one clears it. */
+export function customPayload(fields: CustomField[], values: Record<string, string | boolean>): Record<string, CustomValue | null> {
+  const out: Record<string, CustomValue | null> = {}
+  for (const f of fields) {
+    const v = values[f.key]
+    if (f.field_type === 'checkbox') out[f.key] = v === true ? true : null
+    else if (typeof v !== 'string' || v.trim() === '') out[f.key] = null
+    else if (f.field_type === 'number') out[f.key] = Number(v)
+    else out[f.key] = v.trim()
+  }
+  return out
+}
+
+function CustomInput({ field, value, onChange }: { field: CustomField; value: string | boolean; onChange: (v: string | boolean) => void }) {
+  if (field.field_type === 'checkbox') {
+    return (
+      <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-300">
+        <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} /> {field.label}
+      </label>
+    )
+  }
+  if (field.field_type === 'select') {
+    return (
+      <SelectField label={field.label} value={String(value)} onChange={(e) => onChange(e.target.value)}>
+        <option value="">—</option>
+        {(field.options ?? []).map((o) => (
+          <option key={o} value={o}>{o}</option>
+        ))}
+      </SelectField>
+    )
+  }
+  return (
+    <TextField
+      label={field.label}
+      type={field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text'}
+      step={field.field_type === 'number' ? 'any' : undefined}
+      maxLength={field.field_type === 'text' ? 500 : undefined}
+      value={String(value)}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  )
+}
+
 const orNull = (s: string) => (s.trim() ? s.trim() : null)
 
 export default function LeadForm({
   lead,
   team,
   teams = [],
+  fields = [],
   onSubmit,
   onCancel,
 }: {
@@ -36,10 +80,16 @@ export default function LeadForm({
   team: TeamMember[]
   /** The company's teams. When there are none, the Team field is left out. */
   teams?: Team[]
+  /** The company's own lead fields. Each one gets an input of the right kind. */
+  fields?: CustomField[]
   onSubmit: (input: LeadInput) => Promise<void>
   onCancel: () => void
 }) {
   const [serverError, setServerError] = useState<string | null>(null)
+  // Custom values are kept as text in the boxes (a checkbox as true/false) and turned into real values on save.
+  const [custom, setCustom] = useState<Record<string, string | boolean>>(() =>
+    Object.fromEntries(fields.map((f) => [f.key, f.field_type === 'checkbox' ? lead?.custom_data?.[f.key] === true : String(lead?.custom_data?.[f.key] ?? '')])),
+  )
   const {
     register,
     handleSubmit,
@@ -76,6 +126,7 @@ export default function LeadForm({
         assigned_to: v.assigned_to || null,
         ...(teams.length > 0 ? { team_id: v.team_id || null } : {}),
         last_contacted_at: fromDateInput(v.last_contacted_at),
+        ...(fields.length > 0 ? { custom_data: customPayload(fields, custom) } : {}),
       })
     } catch (e) {
       setServerError(errorMessage(e, 'Could not save the lead.'))
@@ -124,6 +175,17 @@ export default function LeadForm({
             </option>
           ))}
         </SelectField>
+      )}
+
+      {fields.length > 0 && (
+        <fieldset className="space-y-4 border-t border-line pt-4">
+          <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Your company’s fields</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {fields.map((f) => (
+              <CustomInput key={f.id} field={f} value={custom[f.key] ?? ''} onChange={(v) => setCustom((c) => ({ ...c, [f.key]: v }))} />
+            ))}
+          </div>
+        </fieldset>
       )}
 
       {serverError && (

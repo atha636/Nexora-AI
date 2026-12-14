@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { PriorityBadge, StatusBadge } from '../components/leads/Badges'
 import GenerateEmailModal from '../components/emails/GenerateEmailModal'
 import ContactButtons from '../components/leads/ContactButtons'
+import { showCustomValue, useCustomFields } from '../lib/customFields'
 import LeadForm from '../components/leads/LeadForm'
 import LeadChat from '../components/leads/LeadChat'
 import LeadNotes from '../components/leads/LeadNotes'
@@ -57,6 +58,7 @@ export default function LeadDetail() {
   const activity = useQuery({ queryKey: ['lead', id, 'activity'], queryFn: () => leadsApi.activity(id), enabled: lead.isSuccess })
   const team = useQuery({ queryKey: ['team'], queryFn: authApi.team })
   const teams = useQuery({ queryKey: ['teams'], queryFn: teamsApi.list })
+  const customFields = useCustomFields()
 
   const save = useMutation({
     mutationFn: (input: LeadInput) => leadsApi.update(id, input),
@@ -118,6 +120,7 @@ export default function LeadDetail() {
     ['Team', teams.data?.find((t) => t.id === l.team_id)?.name ?? '—'],
     ['Last contacted', formatDate(l.last_contacted_at)],
     ['Created', formatDate(l.created_at)],
+    ...customFields.map((f): [string, string] => [f.label, showCustomValue(f, l.custom_data?.[f.key])]),
   ]
 
   return (
@@ -200,6 +203,7 @@ export default function LeadDetail() {
           lead={l}
           team={team.data ?? []}
           teams={teams.data ?? []}
+          fields={customFields}
           onSubmit={async (input) => {
             await save.mutateAsync(input)
           }}

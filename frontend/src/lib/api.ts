@@ -77,6 +77,8 @@ import type {
   ChatTurn,
   LeadAnswer,
   ViewFilters,
+  CustomField,
+  CustomFieldType,
   AuditList,
   CompanyDetail,
   CompanyList,
@@ -592,4 +594,14 @@ export const platformApi = {
 export const planApi = {
   usage: async () => (await api.get<PlanUsage>('/account/plan')).data,
   supportAccess: async () => (await api.get<SupportAccessEntry[]>('/account/support-access')).data,
+}
+
+export const customFieldsApi = {
+  list: async () => (await api.get<CustomField[]>('/custom-fields')).data,
+  create: async (body: { label: string; field_type: CustomFieldType; options?: string[] }) =>
+    (await api.post<CustomField>('/custom-fields', body)).data,
+  update: async (id: string, body: { label?: string; options?: string[] }) =>
+    (await api.patch<CustomField>(`/custom-fields/${id}`, body)).data,
+  reorder: async (ids: string[]) => (await api.put<CustomField[]>('/custom-fields/order', { ids })).data,
+  remove: async (id: string) => api.delete(`/custom-fields/${id}`),
 }

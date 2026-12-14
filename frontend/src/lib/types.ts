@@ -91,6 +91,8 @@ export interface Lead {
   priority: LeadPriority
   assigned_to: string | null
   team_id?: string | null
+  /** Values for the company's own fields, keyed by field key. */
+  custom_data?: Record<string, CustomValue>
   last_contacted_at: string | null
   created_at: string
   updated_at: string
@@ -114,6 +116,8 @@ export interface LeadInput {
   priority: LeadPriority
   assigned_to: string | null
   team_id?: string | null
+  /** Send a key as null to clear it. */
+  custom_data?: Record<string, CustomValue | null>
   last_contacted_at: string | null
 }
 
@@ -1110,4 +1114,17 @@ export interface SupportAccessEntry {
   started_at: string
   expires_at: string
   ended_at: string | null
+}
+
+// ---------- custom lead fields ----------
+export type CustomValue = string | number | boolean
+export const FIELD_TYPES = ['text', 'number', 'date', 'select', 'checkbox'] as const
+export type CustomFieldType = (typeof FIELD_TYPES)[number]
+export interface CustomField {
+  id: string
+  key: string
+  label: string
+  field_type: CustomFieldType
+  options: string[] | null
+  position: number
 }

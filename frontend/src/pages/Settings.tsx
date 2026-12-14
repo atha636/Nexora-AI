@@ -9,6 +9,7 @@ import { ConfirmDialog, Modal } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
 import RoleOptions, { choiceToValue, memberValue, useRoleOverview, valueToChoice } from '../components/roles/RoleSelect'
 import CompanyBranding from '../components/company/CompanyBranding'
+import CustomFieldsManager from '../components/company/CustomFieldsManager'
 import PlanAndSupport from '../components/company/PlanAndSupport'
 import { InviteModal, PendingInvites } from '../components/company/Invites'
 import AuditExport from '../components/security/AuditExport'
@@ -409,6 +410,7 @@ export default function Settings() {
       <LanguageSection />
       <Section title="Company" hint="Your company name, logo and colour. The logo shows in the sidebar for everyone.">
         <CompanyBranding />
+        <CustomFieldsManager />
         <PlanAndSupport />
       </Section>
       <TeamSection />

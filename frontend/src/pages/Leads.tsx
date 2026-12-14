@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { PriorityBadge, StatusBadge } from '../components/leads/Badges'
 import LeadBoard from '../components/leads/LeadBoard'
 import ImportLeads from '../components/leads/ImportLeads'
+import { useCustomFields } from '../lib/customFields'
 import LeadForm from '../components/leads/LeadForm'
 import SavedViews from '../components/leads/SavedViews'
 import ScoreBadge from '../components/leads/ScoreBadge'
@@ -98,6 +99,7 @@ export default function Leads() {
   const cities = useQuery({ queryKey: ['lead-cities'], queryFn: leadsApi.cities })
   const team = useQuery({ queryKey: ['team'], queryFn: authApi.team })
   const teams = useQuery({ queryKey: ['teams'], queryFn: teamsApi.list })
+  const customFields = useCustomFields()
 
   const refresh = () => {
     setSelected(new Set())
@@ -488,6 +490,7 @@ export default function Leads() {
             lead={editing === 'new' ? undefined : editing}
             team={team.data ?? []}
             teams={teams.data ?? []}
+            fields={customFields}
             onSubmit={async (input) => {
               await save.mutateAsync(input)
             }}
