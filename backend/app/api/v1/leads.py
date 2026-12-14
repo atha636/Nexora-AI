@@ -22,6 +22,7 @@ from app.schemas.lead import (
 )
 from app.core.ratelimit import rate_limit
 from app.schemas.lead_chat import LeadAnswer, LeadAsk
+from app.services.custom_fields import merge_values
 from app.services.access import get_visible_lead, lead_conditions, visible_lead_ids
 from app.services.assignment import Assigner, finish_new_lead
 from app.services.lead_chat import ask_about_lead
@@ -163,7 +164,9 @@ def create_lead(
     _check_assignee(db, ctx, body.assigned_to)
     _check_team(db, ctx, body.team_id)
     ensure_room(db, ctx.organization_id, "leads")  # the company's plan limit
-    lead = Lead(**body.model_dump(), organization_id=ctx.organization_id)
+    data = body.model_dump()
+    data["custom_data"] = merge_values(db, ctx.organization_id, data.get("custom_data"))  # checked against the company's fields
+    lead = Lead(**data, organization_id=ctx.organization_id)
     finish_new_lead(db, ctx, lead, Assigner(db, ctx.organization_id))  # team rules, then "you keep sight of your own lead"
     db.add(lead)
     db.flush()
@@ -248,6 +251,9 @@ def update_lead(
         _check_assignee(db, ctx, changes["assigned_to"])
     if "team_id" in changes:
         _check_team(db, ctx, changes["team_id"])
+
+    if "custom_data" in changes:  # sent values are merged into what's there; null/"" clears one
+        changes["custom_data"] = merge_values(db, ctx.organization_id, changes["custom_data"], lead.custom_data)
 
     diff = {}
     for field, new in changes.items():

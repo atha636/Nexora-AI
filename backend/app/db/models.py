@@ -176,6 +176,25 @@ class PlatformAuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class CustomField(Base):
+    """An extra field a company adds to its leads, such as "Budget" or "Property type"."""
+
+    __tablename__ = "custom_fields"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "key", name="uq_custom_field_org_key"),
+        Index("ix_custom_fields_org_pos", "organization_id", "position"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    key: Mapped[str] = mapped_column(String(40))  # made from the label once, never changes
+    label: Mapped[str] = mapped_column(String(60))
+    field_type: Mapped[str] = mapped_column(String(10))  # text | number | date | select | checkbox
+    options: Mapped[list | None] = mapped_column(JSON, nullable=True)  # choices, for select
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Team(Base):
     """A group of people, such as "Delhi sales". Leads can belong to a team, and a team can be all a person sees."""
 
@@ -264,6 +283,8 @@ class Lead(Base):
     team_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Values for the company's own extra fields (see CustomField), keyed by field key. Checked on every write.
+    custom_data: Mapped[dict] = mapped_column(JSON, default=dict, server_default=text("'{}'"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow

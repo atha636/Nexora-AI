@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
@@ -33,6 +33,7 @@ class LeadCreate(_LeadFields):
     assigned_to: uuid.UUID | None = None
     team_id: uuid.UUID | None = None
     last_contacted_at: datetime | None = None
+    custom_data: dict[str, Any] | None = None
 
 
 class LeadUpdate(_LeadFields):
@@ -49,6 +50,7 @@ class LeadUpdate(_LeadFields):
     assigned_to: uuid.UUID | None = None
     team_id: uuid.UUID | None = None
     last_contacted_at: datetime | None = None
+    custom_data: dict[str, Any] | None = None
 
     @field_validator("name", "status", "priority", mode="after")
     @classmethod
@@ -73,9 +75,15 @@ class LeadOut(BaseModel):
     priority: str
     assigned_to: uuid.UUID | None
     team_id: uuid.UUID | None = None
+    custom_data: dict[str, Any] = Field(default_factory=dict)
     last_contacted_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("custom_data", mode="before")
+    @classmethod
+    def _none_is_empty(cls, v):
+        return {} if v is None else v
 
 
 class LeadList(BaseModel):
