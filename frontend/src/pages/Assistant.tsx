@@ -1,6 +1,6 @@
 import { Logo } from '../components/ui/Logo'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowUp, BarChart3, BookOpen, Loader2, MessagesSquare, RotateCcw, Users, Zap, X, type LucideIcon } from 'lucide-react'
+import { AlertCircle, ArrowUp, Check, Square, BarChart3, BookOpen, Loader2, MessagesSquare, RotateCcw, Users, Zap, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ActivityBlock, ResultBlocks } from '../components/assistant/Blocks'
 import ConversationSidebar from '../components/assistant/ConversationSidebar'
@@ -11,7 +11,7 @@ import { useTypewriter } from '../hooks/useTypewriter'
 import { ConfirmDialog } from '../components/ui/Modal'
 import { useToast } from '../components/ui/Toast'
 import VoiceButton from '../components/ui/VoiceButton'
-import { agentApi, errorMessage } from '../lib/api'
+import { agentApi, errorMessage, type AgentStreamEvent } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import type { ChatMessage, ConversationDetail, ConversationSummary } from '../lib/types'
 
@@ -128,13 +128,56 @@ function AssistantMessage({
   )
 }
 
-function Thinking() {
+interface LiveTool {
+  name: string
+  state: 'running' | 'ok' | 'error'
+  summary: string | null
+}
+interface Live {
+  text: string
+  tools: LiveTool[]
+}
+const EMPTY_LIVE: Live = { text: '', tools: [] }
+
+function toolLabel(name: string) {
+  return name.replace(/_/g, ' ')
+}
+
+/** The answer as it is being written, with the tools the assistant is using. */
+function LiveAnswer({ live }: { live: Live }) {
   return (
-    <div className="flex gap-3" role="status" aria-live="polite">
+    <div className="flex gap-3" role="status" aria-live="polite" aria-label="The assistant is answering">
       <AssistantAvatar />
-      <p className="flex items-center gap-2 pt-1.5 text-sm text-slate-400">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Working on it… this can take a few seconds.
-      </p>
+      <div className="min-w-0 flex-1 space-y-2">
+        {live.tools.length > 0 && (
+          <ul className="space-y-1" aria-label="Tools being used">
+            {live.tools.map((t, i) => (
+              <li key={i} className="flex items-center gap-2 text-xs text-slate-400">
+                {t.state === 'running' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : t.state === 'ok' ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+                ) : (
+                  <AlertCircle className="h-3.5 w-3.5 text-red-400" aria-hidden />
+                )}
+                <span className="font-medium text-slate-300">{toolLabel(t.name)}</span>
+                {t.summary && <span className="truncate">· {t.summary}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {live.text ? (
+          <div className="rounded-xl border border-line bg-navy-800/60 px-4 py-3 text-sm">
+            <Markdown text={live.text} messageId="live" />
+          </div>
+        ) : (
+          live.tools.length === 0 && (
+            <p className="flex items-center gap-2 pt-1.5 text-sm text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Working on it…
+            </p>
+          )
+        )}
+      </div>
     </div>
   )
 }
@@ -162,9 +205,42 @@ export default function Assistant() {
     enabled: activeId !== null,
   })
 
+  const [live, setLive] = useState<Live>(EMPTY_LIVE)
+  const abortRef = useRef<AbortController | null>(null)
+
   const send = useMutation({
-    mutationFn: ({ text, conversationId }: { text: string; conversationId: string | null }) =>
-      agentApi.chat(text, conversationId),
+    mutationFn: async ({ text, conversationId }: { text: string; conversationId: string | null }) => {
+      const controller = new AbortController()
+      abortRef.current = controller
+      setLive(EMPTY_LIVE)
+      const onEvent = (e: AgentStreamEvent) =>
+        setLive((cur) => {
+          if (e.type === 'token') return { ...cur, text: cur.text + e.text }
+          if (e.type === 'reset') return { ...cur, text: '' }
+          if (e.type === 'tool_start') return { ...cur, tools: [...cur.tools, { name: e.name, state: 'running', summary: null }] }
+          if (e.type === 'tool_end') {
+            const tools = [...cur.tools]
+            const at = tools.map((t) => t.name === e.name && t.state === 'running').lastIndexOf(true)
+            const next: LiveTool = { name: e.name, state: e.status === 'ok' ? 'ok' : 'error', summary: e.summary ?? e.error }
+            if (at >= 0) tools[at] = next
+            else tools.push(next)
+            return { ...cur, tools }
+          }
+          return cur
+        })
+      try {
+        return await agentApi.chatStream(text, conversationId, onEvent, controller.signal)
+      } catch (e) {
+        // No stream could be opened at all (old server, a proxy that buffers): fall back to the normal request.
+        const status = (e as { status?: number }).status
+        if (!controller.signal.aborted && (e instanceof TypeError || status === 404 || status === 405)) {
+          return agentApi.chat(text, conversationId)
+        }
+        throw e
+      } finally {
+        abortRef.current = null
+      }
+    },
     onSuccess: (res) => {
       queryClient.setQueryData<ConversationDetail>(['conversation', res.conversation.id], (old) => ({
         ...res.conversation,
@@ -173,12 +249,18 @@ export default function Assistant() {
       setActiveId(res.conversation.id)
       setFreshId(res.assistant_message.id)
       setPendingText(null)
+      setLive(EMPTY_LIVE)
       queryClient.invalidateQueries({ queryKey: ['conversations'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }) // agent runs and CRM changes show up there
       queryClient.invalidateQueries({ queryKey: ['leads'] })
     },
     onError: (e, vars) => {
       setPendingText(null)
+      setLive(EMPTY_LIVE)
+      if ((e as { name?: string }).name === 'AbortError') {
+        setDraft((d) => d || vars.text) // Stop: nothing was saved, so give the question back to edit or resend
+        return
+      }
       setFailure({ text: vars.text, message: errorMessage(e, 'The assistant could not answer. Please try again.') })
     },
   })
@@ -351,7 +433,7 @@ export default function Assistant() {
           {pendingText !== null && (
             <>
               <UserBubble text={pendingText} />
-              <Thinking />
+              <LiveAnswer live={live} />
             </>
           )}
 
@@ -393,6 +475,16 @@ export default function Assistant() {
               className="max-h-32 min-h-[2.25rem] flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-slate-100 outline-none placeholder:text-slate-500"
             />
             <VoiceButton getText={() => draftRef.current} setText={setDraft} disabled={busy} />
+            {busy && (
+              <button
+                type="button"
+                aria-label="Stop"
+                onClick={() => abortRef.current?.abort()}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line text-slate-200 transition hover:bg-white/10"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
+              </button>
+            )}
             <button
               type="submit"
               aria-label="Send message"

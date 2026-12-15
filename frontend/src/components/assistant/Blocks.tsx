@@ -103,8 +103,56 @@ function downloadLeadsCsv(leads: ChatLead[]) {
   URL.revokeObjectURL(url)
 }
 
+type LeadSortKey = 'name' | 'company' | 'city' | 'status' | 'priority' | 'last_contacted_at'
+const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 }
+
+function sortLeads(leads: ChatLead[], key: LeadSortKey | null, dir: 'asc' | 'desc'): ChatLead[] {
+  if (!key) return leads
+  const value = (l: ChatLead): string | number => {
+    if (key === 'priority') return PRIORITY_RANK[l.priority] ?? 9
+    if (key === 'last_contacted_at') return l.last_contacted_at ? Date.parse(l.last_contacted_at) : -Infinity // never contacted sorts first
+    return (l[key] ?? '').toString().toLowerCase()
+  }
+  const sign = dir === 'asc' ? 1 : -1
+  return [...leads].sort((a, b) => {
+    const x = value(a)
+    const y = value(b)
+    return (x < y ? -1 : x > y ? 1 : 0) * sign
+  })
+}
+
+function SortHeader({
+  label,
+  field,
+  sort,
+  onSort,
+  className,
+}: {
+  label: string
+  field: LeadSortKey
+  sort: { key: LeadSortKey | null; dir: 'asc' | 'desc' }
+  onSort: (k: LeadSortKey) => void
+  className: string
+}) {
+  const active = sort.key === field
+  return (
+    <th className={className} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" onClick={() => onSort(field)} className="inline-flex items-center gap-1 font-medium hover:text-slate-200">
+        {label}
+        <span aria-hidden className={active ? 'text-electric' : 'opacity-40'}>
+          {active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}
+        </span>
+      </button>
+    </th>
+  )
+}
+
 function LeadsBlock({ data }: { data: Extract<Block, { type: 'leads' }>['data'] }) {
   const chips = filterChips(data.filters)
+  const [sort, setSort] = useState<{ key: LeadSortKey | null; dir: 'asc' | 'desc' }>({ key: null, dir: 'asc' })
+  const leads = sortLeads(data.leads, sort.key, sort.dir)
+  const onSort = (key: LeadSortKey) =>
+    setSort((cur) => (cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }))
   return (
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
@@ -122,7 +170,7 @@ function LeadsBlock({ data }: { data: Extract<Block, { type: 'leads' }>['data'] 
           {data.leads.length > 0 && (
             <button
               type="button"
-              onClick={() => downloadLeadsCsv(data.leads)}
+              onClick={() => downloadLeadsCsv(leads)}
               className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-xs text-slate-300 hover:bg-navy-700"
             >
               <Download className="h-3 w-3" aria-hidden /> CSV
@@ -135,16 +183,16 @@ function LeadsBlock({ data }: { data: Extract<Block, { type: 'leads' }>['data'] 
           <table className="w-full min-w-[34rem] text-left text-xs">
             <thead className="sticky top-0 bg-navy-900 text-slate-500 shadow-[0_1px_0_var(--color-line)]">
               <tr>
-                <th className="px-4 py-2 font-medium">Name</th>
-                <th className="px-2 py-2 font-medium">Company</th>
-                <th className="px-2 py-2 font-medium">City</th>
-                <th className="px-2 py-2 font-medium">Status</th>
-                <th className="px-2 py-2 font-medium">Priority</th>
-                <th className="px-4 py-2 font-medium">Last contacted</th>
+                <SortHeader label="Name" field="name" sort={sort} onSort={onSort} className="px-4 py-2 font-medium" />
+                <SortHeader label="Company" field="company" sort={sort} onSort={onSort} className="px-2 py-2 font-medium" />
+                <SortHeader label="City" field="city" sort={sort} onSort={onSort} className="px-2 py-2 font-medium" />
+                <SortHeader label="Status" field="status" sort={sort} onSort={onSort} className="px-2 py-2 font-medium" />
+                <SortHeader label="Priority" field="priority" sort={sort} onSort={onSort} className="px-2 py-2 font-medium" />
+                <SortHeader label="Last contacted" field="last_contacted_at" sort={sort} onSort={onSort} className="px-4 py-2 font-medium" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line/60">
-              {data.leads.map((l) => (
+              {leads.map((l) => (
                 <tr key={l.id} className="transition-colors even:bg-navy-800/30 hover:bg-navy-700/50">
                   <td className="px-4 py-2 font-medium">
                     <Link to={`/leads/${l.id}`} className="text-slate-100 hover:text-electric hover:underline">

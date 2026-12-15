@@ -1,5 +1,6 @@
 import { getLang } from '../i18n/core'
 import axios from 'axios'
+import { readEvents } from './sse'
 import type {
   ApplyResult,
   AssignmentRule,
@@ -197,6 +198,8 @@ export function errorMessage(error: unknown, fallback = 'Something went wrong. P
       return where ? `${where}: ${detail[0].msg}` : String(detail[0].msg)
     }
   }
+  // Errors raised by the streaming chat carry a ready-to-show message and the HTTP status.
+  if (error instanceof Error && 'status' in error && error.message) return error.message
   return fallback
 }
 
@@ -423,6 +426,15 @@ export const documentsApi = {
 }
 
 // ---------- AI assistant ----------
+export type AgentStreamEvent =
+  | { type: 'start'; trace_id: string }
+  | { type: 'tool_start'; name: string }
+  | { type: 'tool_end'; name: string; status: string; summary: string | null; error: string | null; duration_ms: number | null }
+  | { type: 'token'; text: string }
+  | { type: 'reset' }
+  | { type: 'done' }
+  | { type: 'error'; status: number; message: string }
+
 export const agentApi = {
   conversations: async () => (await api.get<ConversationSummary[]>('/agent/conversations')).data,
   conversation: async (id: string) => (await api.get<ConversationDetail>(`/agent/conversations/${id}`)).data,
@@ -436,6 +448,47 @@ export const agentApi = {
         { timeout: 120_000 },
       )
     ).data,
+  /**
+   * The same as `chat`, but the answer arrives live. fetch is used because axios cannot read a response as it arrives.
+   * Resolves with the finished ChatResponse; rejects with an Error (status on `.status`) or an AbortError on Stop.
+   */
+  chatStream: async (
+    message: string,
+    conversationId: string | null,
+    onEvent: (event: AgentStreamEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<ChatResponse> => {
+    const support = supportStore.get()
+    const token = support?.token ?? tokenStore.get()
+    const base = (api.defaults.baseURL ?? '').replace(/\/$/, '')
+    const res = await fetch(`${base}/agent/chat/stream`, {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ message, conversation_id: conversationId, language: getLang() }),
+    })
+    if (!res.ok || !res.body) {
+      let detail = ''
+      try {
+        const body = await res.json()
+        detail = typeof body?.detail === 'string' ? body.detail : ''
+      } catch {
+        /* not JSON */
+      }
+      throw Object.assign(new Error(detail || 'The assistant could not answer. Please try again.'), { status: res.status })
+    }
+    let done: ChatResponse | null = null
+    let failure: Error | null = null
+    await readEvents(res.body, (event) => {
+      const e = event as unknown as AgentStreamEvent
+      if (e.type === 'done') done = e as unknown as ChatResponse
+      else if (e.type === 'error') failure = Object.assign(new Error(e.message), { status: e.status })
+      else onEvent(e)
+    })
+    if (failure) throw failure
+    if (!done) throw new Error('The connection was interrupted before the answer finished. Please try again.')
+    return done
+  },
 }
 
 // ---------- email drafts ----------
