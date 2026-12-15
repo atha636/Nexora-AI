@@ -286,6 +286,34 @@ html {
     background-position: -200% 0;
   }
 }
+.nx-drawer-in {
+  animation: nx-drawer-in 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.nx-fade-in {
+  animation: nx-fade-in 0.2s ease-out;
+}
+@keyframes nx-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes nx-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-drawer-in,
+  .nx-fade-in {
+    animation: none;
+  }
+}
 .nx-page {
   /* `backwards`, not `both`: once the fade finishes nothing may keep a transform on the page, because a
      transformed parent becomes the containing block for position: fixed children and traps pop-ups inside it. */
