@@ -13,7 +13,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from langgraph.graph import END
 from pydantic import ValidationError
@@ -26,6 +26,10 @@ log = logging.getLogger(__name__)
 
 FALLBACK_ANSWER = "I wasn't able to finish that request. Please try rephrasing it or breaking it into smaller steps."
 MAX_TOOL_OUTPUT_CHARS = 12_000
+
+
+class RunCancelled(Exception):
+    """The person pressed Stop (or closed the page) while the agent was working."""
 
 
 @dataclass(frozen=True)
@@ -65,6 +69,17 @@ class AgentDeps:
     completion_tokens: int = 0
     usage_reported: bool = False
     model_ms: int = 0
+    # Live progress, for the streaming endpoint. Both are optional: without them the agent behaves exactly as before.
+    emit: Callable[[dict], None] | None = None
+    cancelled: Callable[[], bool] | None = None
+
+    def tell(self, event: dict) -> None:
+        if self.emit:
+            self.emit(event)
+
+    def check_cancel(self) -> None:
+        if self.cancelled and self.cancelled():
+            raise RunCancelled
 
 
 def _signature(name: str, raw_args: str) -> str:
@@ -87,11 +102,17 @@ def make_call_model(deps: AgentDeps):
         allow_tools = not is_last_step and budget_left
         specs = [t.spec() for t in tools_for_role(deps.tools, deps.tool_ctx.auth.role)] if allow_tools else None
 
-        result = deps.llm.chat(
-            [{"role": "system", "content": deps.system_prompt}, *state["messages"]],
-            specs,
-            max_tokens=limits.max_output_tokens,
-        )
+        deps.check_cancel()
+        sent = [{"role": "system", "content": deps.system_prompt}, *state["messages"]]
+        stream = getattr(deps.llm, "chat_stream", None) if deps.emit else None
+        if stream:
+            def on_token(text: str) -> None:
+                deps.check_cancel()  # Stop takes effect mid-sentence
+                deps.tell({"type": "token", "text": text})
+
+            result = stream(sent, specs, max_tokens=limits.max_output_tokens, on_token=on_token)
+        else:
+            result = deps.llm.chat(sent, specs, max_tokens=limits.max_output_tokens)
         deps.model_ms += result.latency_ms
         if result.prompt_tokens is not None or result.completion_tokens is not None:
             deps.usage_reported = True
@@ -109,6 +130,12 @@ def make_call_model(deps: AgentDeps):
             # Either a normal final answer, or the model tried to call tools when none were allowed.
             update["final"] = result.content or FALLBACK_ANSWER
         update["messages"] = [message]
+        if deps.emit:
+            if result.tool_calls and allow_tools:
+                if result.content:
+                    deps.tell({"type": "reset"})  # words said before a tool call are not part of the answer
+            elif not stream:
+                deps.tell({"type": "token", "text": update["final"]})  # a model that can't stream: send it whole
         return update
 
     return call_model
@@ -131,6 +158,8 @@ def make_run_tools(deps: AgentDeps):
         for index, call in enumerate(calls):
             name = call["function"]["name"]
             raw = call["function"].get("arguments") or "{}"
+            deps.check_cancel()
+            deps.tell({"type": "tool_start", "name": name})
             started = time.perf_counter()
             record = ToolRecord(sequence=len(deps.records) + 1, name=name, status="error", arguments=None, duration_ms=0)
             try:
@@ -191,6 +220,16 @@ def make_run_tools(deps: AgentDeps):
                 content = _blocked(str(r))
             record.duration_ms = int((time.perf_counter() - started) * 1000)
             deps.records.append(record)
+            deps.tell(
+                {
+                    "type": "tool_end",
+                    "name": name,
+                    "status": record.status,
+                    "summary": record.summary,
+                    "error": record.error,
+                    "duration_ms": record.duration_ms,
+                }
+            )
             replies.append({"role": "tool", "tool_call_id": call["id"], "content": content})
 
         return {"messages": replies, "tool_calls": executed, "seen_calls": seen, "tainted": tainted}

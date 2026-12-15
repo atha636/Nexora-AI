@@ -1,9 +1,14 @@
+import json
+import queue
+import threading
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.agent.nodes import RunCancelled
 from app.agent.service import AgentFailure, ConversationNotFound, get_conversation, run_chat
 from app.core.ratelimit import rate_limit
 from app.api.deps import AuthContext, get_auth_context
@@ -47,6 +52,10 @@ def chat(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from None
     except AgentFailure as e:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, str(e)) from None
+    return _chat_response(out)
+
+
+def _chat_response(out) -> ChatResponse:
     run = out.run
     return ChatResponse(
         conversation=ConversationOut.model_validate(out.conversation),
@@ -61,6 +70,75 @@ def chat(
             completion_tokens=run.completion_tokens,
             duration_ms=run.duration_ms,
         ),
+    )
+
+
+def _sse(event: dict) -> str:
+    return f"data: {json.dumps(event, default=str)}\n\n"
+
+
+@router.post("/chat/stream", dependencies=[Depends(rate_limit("chat", 20))])
+def chat_stream(
+    body: ChatRequest,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    llm: ChatLLM = Depends(get_chat_llm),
+    embedder: Embedder = Depends(get_embedder),
+) -> StreamingResponse:
+    """Same as /chat, but the answer arrives live as server-sent events: start, tool_start, tool_end, token,
+    reset, then done (the same payload /chat returns) or error. Closing the connection stops the run."""
+    # Checked up front, so an unknown conversation is a plain 404 and not a stream that fails.
+    if body.conversation_id:
+        try:
+            get_conversation(db, ctx, body.conversation_id)
+        except ConversationNotFound:
+            raise _not_found() from None
+
+    events: queue.Queue = queue.Queue()
+    stop = threading.Event()
+
+    def work() -> None:
+        try:
+            out = run_chat(
+                db, ctx, llm, embedder, body.message, body.conversation_id, body.language,
+                emit=events.put, cancelled=stop.is_set,
+            )
+            events.put({"type": "done", **json.loads(_chat_response(out).model_dump_json())})
+        except RunCancelled:
+            events.put({"type": "error", "status": 499, "message": "Stopped."})
+        except ConversationNotFound:
+            events.put({"type": "error", "status": 404, "message": "Conversation not found"})
+        except LLMError as e:
+            events.put({"type": "error", "status": 503, "message": str(e)})
+        except AgentFailure as e:
+            events.put({"type": "error", "status": 500, "message": str(e)})
+        except Exception:  # noqa: BLE001 - never leave the browser waiting on a dead stream
+            events.put({"type": "error", "status": 500, "message": "Something went wrong. Please try again."})
+        finally:
+            events.put(None)
+
+    worker = threading.Thread(target=work, daemon=True)
+
+    def stream():
+        worker.start()
+        try:
+            while True:
+                try:
+                    event = events.get(timeout=15)
+                except queue.Empty:
+                    yield ": ping\n\n"  # keeps proxies from closing a quiet connection
+                    continue
+                if event is None:
+                    return
+                yield _sse(event)
+        finally:
+            stop.set()  # the browser went away (or we finished): make sure nothing keeps running
+            worker.join(timeout=30)
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 

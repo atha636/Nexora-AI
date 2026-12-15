@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent.graph import build_agent_graph, initial_state
-from app.agent.nodes import AgentDeps, ToolRecord
+from app.agent.nodes import RunCancelled, AgentDeps, ToolRecord
 from app.agent.prompts import build_analyst_prompt, build_system_prompt
 from app.agent.tools import TOOLS, ToolContext
 from app.api.deps import AuthContext, log_activity
@@ -161,6 +161,8 @@ def run_chat(
     text: str,
     conversation_id: uuid.UUID | None,
     language: str = "en",
+    emit=None,
+    cancelled=None,
 ) -> ChatOutcome:
     convo = get_conversation(db, ctx, conversation_id) if conversation_id else None
     history = _history(db, convo.id) if convo else []
@@ -180,13 +182,19 @@ def run_chat(
         tool_ctx=ToolContext(db=db, auth=ctx, embedder=embedder, llm=llm),
         tools=TOOLS,
         system_prompt=build_system_prompt(ctx.user.full_name, ctx.role, _org_name(db, ctx), language),
+        emit=emit,
+        cancelled=cancelled,
     )
+    deps.tell({"type": "start", "trace_id": run.trace_id})
     started = time.perf_counter()
     try:
         final = build_agent_graph(deps).invoke(
             initial_state([*history, {"role": "user", "content": text}]),
             config={"recursion_limit": 25},  # backstop; Limits stops the loop long before this
         )
+    except RunCancelled:
+        _record_failure(db, run, deps, started, "Stopped before it finished.")
+        raise
     except LLMError as e:
         _record_failure(db, run, deps, started, str(e))
         raise

@@ -5,6 +5,7 @@ the provider can be swapped, or faked in tests, without touching the business lo
 We call Groq's OpenAI-compatible HTTP endpoint with httpx directly instead of adding another SDK:
 one fewer dependency, full control over error handling, and easy testing with a mock transport."""
 
+import json
 import logging
 import time
 from dataclasses import dataclass, field
@@ -80,7 +81,7 @@ class GroqClient:
         self._transport = transport  # tests inject a mock transport here
 
     # ---------- shared HTTP + error handling ----------
-    def _post(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> tuple[dict, int]:
+    def _payload(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> dict:
         payload: dict = {
             "model": self.model,
             "messages": messages,
@@ -92,16 +93,10 @@ class GroqClient:
             payload["tool_choice"] = "auto"
         if self._reasoning_effort and self.model.startswith("openai/gpt-oss"):
             payload["reasoning_effort"] = self._reasoning_effort
+        return payload
 
-        started = time.perf_counter()
-        try:
-            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
-                res = client.post(self._url, json=payload, headers={"Authorization": f"Bearer {self._api_key}"})
-        except httpx.TimeoutException:
-            raise LLMError("The AI service took too long to respond. Please try again.") from None
-        except httpx.HTTPError:
-            raise LLMError("Could not reach the AI service. Please try again.") from None
-
+    def _check_status(self, res: httpx.Response) -> None:
+        """Turns an HTTP error from the provider into a safe, readable LLMError."""
         if res.status_code == 429:
             raise LLMError("The AI service is busy (free-tier rate limit). Wait a minute and try again.")
         if res.status_code in (401, 403):
@@ -114,6 +109,18 @@ class GroqClient:
         if res.status_code >= 400:
             log.error("LLM call failed (HTTP %s): %s", res.status_code, _provider_error(res))
             raise LLMError("The AI service returned an error. Please try again.")
+
+    def _post(self, messages: list[dict], tools: list[dict] | None, max_tokens: int) -> tuple[dict, int]:
+        payload = self._payload(messages, tools, max_tokens)
+        started = time.perf_counter()
+        try:
+            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+                res = client.post(self._url, json=payload, headers={"Authorization": f"Bearer {self._api_key}"})
+        except httpx.TimeoutException:
+            raise LLMError("The AI service took too long to respond. Please try again.") from None
+        except httpx.HTTPError:
+            raise LLMError("Could not reach the AI service. Please try again.") from None
+        self._check_status(res)
         try:
             return res.json(), int((time.perf_counter() - started) * 1000)
         except ValueError:
@@ -169,6 +176,68 @@ class GroqClient:
         )
 
 
+    # ---------- the same, but words arrive as they are written ----------
+    def chat_stream(self, messages: list[dict], tools: list[dict] | None, *, max_tokens: int, on_token) -> ChatResult:
+        """Like `chat`, but calls `on_token(text)` for every piece of the answer as the model writes it.
+        Tool calls arrive in pieces too; they are put back together here, so the result is identical to `chat`'s."""
+        payload = self._payload(messages, tools, max_tokens)
+        payload["stream"] = True
+        payload["stream_options"] = {"include_usage": True}
+        started = time.perf_counter()
+        parts: list[str] = []
+        calls: dict[int, dict] = {}
+        usage: dict = {}
+        try:
+            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+                with client.stream("POST", self._url, json=payload, headers={"Authorization": f"Bearer {self._api_key}"}) as res:
+                    if res.status_code >= 400:
+                        res.read()
+                        self._check_status(res)
+                    for line in res.iter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(data)
+                        except ValueError:
+                            continue  # a malformed keep-alive line: ignore it
+                        usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage") or usage
+                        for choice in chunk.get("choices") or []:
+                            delta = choice.get("delta") or {}
+                            text = delta.get("content")
+                            if text:
+                                parts.append(text)
+                                on_token(text)
+                            for piece in delta.get("tool_calls") or []:
+                                slot = calls.setdefault(int(piece.get("index", 0)), {"id": "", "name": "", "arguments": ""})
+                                fn = piece.get("function") or {}
+                                slot["id"] = piece.get("id") or slot["id"]
+                                slot["name"] = fn.get("name") or slot["name"]
+                                slot["arguments"] += fn.get("arguments") or ""
+        except httpx.TimeoutException:
+            raise LLMError("The AI service took too long to respond. Please try again.") from None
+        except httpx.HTTPError:
+            raise LLMError("Could not reach the AI service. Please try again.") from None
+        content = "".join(parts).strip()
+        tool_calls = [
+            ToolCall(id=c["id"] or f"call_{i}", name=c["name"], arguments=c["arguments"] or "{}")
+            for i, c in sorted(calls.items())
+            if c["name"]
+        ]
+        if not content and not tool_calls:
+            log.error("LLM returned neither text nor tool calls (model %s)", self.model)
+            raise LLMError("The AI service returned an empty answer. Please try again.")
+        return ChatResult(
+            content=content,
+            tool_calls=tool_calls,
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
+        )
+
+
 def _provider_error(res: httpx.Response) -> str:
     """The provider's own error message (e.g. "model ... does not exist"). It describes the
     problem, not our prompt, so it is safe to log; capped in length just in case."""
@@ -186,6 +255,9 @@ class _Unconfigured:
         raise LLMNotConfigured("AI answers are not configured on this server (missing GROQ_API_KEY).")
 
     def chat(self, messages: list[dict], tools: list[dict] | None, *, max_tokens: int) -> ChatResult:
+        raise LLMNotConfigured("AI answers are not configured on this server (missing GROQ_API_KEY).")
+
+    def chat_stream(self, messages: list[dict], tools: list[dict] | None, *, max_tokens: int, on_token) -> ChatResult:
         raise LLMNotConfigured("AI answers are not configured on this server (missing GROQ_API_KEY).")
 
 
