@@ -13,7 +13,7 @@ export function Card({
   lift?: boolean
 }) {
   return (
-    <div role={role} className={`rounded-xl border border-line bg-navy-900 ${lift ? 'nx-lift' : ''} ${className}`}>
+    <div role={role} className={`min-w-0 rounded-xl border border-line bg-navy-900 ${lift ? 'nx-lift' : ''} ${className}`}>
       {children}
     </div>
   )

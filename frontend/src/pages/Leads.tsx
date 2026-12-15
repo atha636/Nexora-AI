@@ -29,6 +29,9 @@ import {
 
 const PAGE_SIZE = 10
 
+// These two columns only appear on wide screens (xl); on narrower ones the table has to fit without sideways scrolling,
+// so the company is shown under the name instead.
+const WIDE_ONLY = new Set(['company', 'last_contacted_at'])
 const columns: { key: string; label: string; sortable?: boolean }[] = [
   { key: 'name', label: 'Name', sortable: true },
   { key: 'company', label: 'Company' },
@@ -197,7 +200,7 @@ export default function Leads() {
           <h1 className="text-2xl font-semibold tracking-tight">CRM</h1>
           <p className="mt-1 text-sm text-slate-400">{leads.data ? `${total} lead${total === 1 ? '' : 's'}` : 'Loading…'}</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div role="group" aria-label="View" className="inline-flex rounded-lg border border-line p-0.5">
             {([['table', 'Table', Table2], ['board', 'Board', KanbanSquare]] as const).map(([v, label, Icon]) => (
               <button
@@ -216,7 +219,7 @@ export default function Leads() {
             </Button>
           )}
           <Button onClick={() => setEditing('new')}>
-            <Plus className="h-4 w-4" aria-hidden /> New lead
+            <Plus className="h-4 w-4 shrink-0" aria-hidden /> <span className="whitespace-nowrap">New lead</span>
           </Button>
         </div>
       </div>
@@ -230,8 +233,8 @@ export default function Leads() {
       )}
 
       <Card className="p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="relative sm:col-span-2 lg:col-span-1">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="relative sm:col-span-2 lg:col-span-3 xl:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" aria-hidden />
             <input
               aria-label="Search leads"
@@ -400,14 +403,14 @@ export default function Leads() {
             ))}
           </ul>
           <div className="hidden overflow-x-auto sm:block">
-            <table className={`w-full min-w-[760px] text-left text-sm ${leads.isFetching ? 'opacity-70' : ''}`}>
+            <table className={`w-full text-left text-sm ${leads.isFetching ? 'opacity-70' : ''}`}>
               <thead className="border-b border-line text-xs uppercase tracking-wide text-slate-400">
                 <tr>
                   <th className="w-10 px-4 py-3">
                     <input type="checkbox" aria-label="Select all on this page" checked={allSelected} onChange={toggleAll} />
                   </th>
                   {columns.map((c) => (
-                    <th key={c.key} className="px-4 py-3 font-medium" aria-sort={query.sort === c.key ? (query.order === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    <th key={c.key} className={`px-4 py-3 font-medium ${WIDE_ONLY.has(c.key) ? 'hidden xl:table-cell' : ''}`} aria-sort={query.sort === c.key ? (query.order === 'asc' ? 'ascending' : 'descending') : undefined}>
                       {c.sortable ? (
                         <button onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 uppercase hover:text-white">
                           {c.label}
@@ -432,8 +435,9 @@ export default function Leads() {
                         {l.name}
                       </Link>
                       {l.email && <div className="text-xs font-normal text-slate-500">{l.email}</div>}
+                      {l.company && <div className="text-xs font-normal text-slate-500 xl:hidden">{l.company}</div>}
                     </td>
-                    <td className="px-4 py-3 text-slate-300">{l.company ?? '—'}</td>
+                    <td className="hidden px-4 py-3 text-slate-300 xl:table-cell">{l.company ?? '—'}</td>
                     <td className="px-4 py-3 text-slate-300">{l.city ?? '—'}</td>
                     <td className="px-4 py-3">
                       <PriorityBadge priority={l.priority} />
@@ -444,8 +448,8 @@ export default function Leads() {
                         {scoreOf(l.id)}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-300">{formatDate(l.last_contacted_at)}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="hidden px-4 py-3 text-slate-300 xl:table-cell">{formatDate(l.last_contacted_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
                       <button className="rounded px-2 py-1 text-electric hover:bg-navy-700" onClick={() => setEditing(l)}>
                         Edit
                       </button>
