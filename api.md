@@ -1,17 +1,20 @@
 # Nexora AI - API reference
 
-Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and the OpenAPI schema at `/openapi.json` when the backend runs; they are the source of truth for request and response bodies.
+Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and the OpenAPI schema at `/openapi.json` when the backend runs; they are the source of truth for request and response bodies. This list is generated: run `python -m scripts.gen_api_docs` from `backend/` after adding routes.
 
 ## Conventions
 
-- **Auth**: `Authorization: Bearer <token>` from `POST /auth/login`. Only `/health` and `/public/*` need no token (plus signup, login and password reset).
+- **Auth**: `Authorization: Bearer <token>` from `POST /auth/login`. Only `/health`, `/public/*` and the sign-up, login, password-reset and invitation-accept calls need no token.
 - **Tenancy**: the organization is taken from the signed-in user's membership; never send an organization id. Another tenant's record returns `404`.
-- **Roles**: `employee < manager < admin < owner`. Insufficient role returns `403`.
-- **Errors**: JSON `{"detail": ...}`; `401` unauthenticated, `403` forbidden, `404` not found, `422` validation, `429` rate limited, `503` AI not configured.
-- **Pagination**: list endpoints take `page`/`page_size` style parameters; see `/docs`.
+- **Roles and permissions**: built-in roles rank `employee < manager < admin < owner`; companies can also define custom roles made of named permissions. Insufficient access returns `403`.
+- **Platform console** (`/platform/*`): only for platform operators (promoted from the command line, two-factor required). Everyone else gets `404`. Support sessions are read-only and time-limited.
+- **Plans**: free, pro and enterprise limits (members, leads, documents). Going over a limit returns `402`. A suspended company gets `403` everywhere except `GET /auth/me`.
+- **Errors**: JSON `{"detail": ...}`; `401` unauthenticated, `402` plan limit, `403` forbidden, `404` not found, `422` validation, `429` rate limited, `503` AI not configured.
+- **Streaming**: `POST /agent/chat/stream` answers with server-sent events (`start`, `tool_start`, `tool_end`, `token`, `reset`, then `done` or `error`). Closing the connection stops the run.
 - **Approvals**: endpoints that would send email or change data on the AI's behalf create an approval request first; nothing executes until it is approved.
 
 ## Endpoints
+
 
 ### Account
 
@@ -20,12 +23,18 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | PATCH | `/account/profile` |
 | POST | `/account/password` |
 | PATCH | `/account/organization` |
+| GET | `/account/organization/logo` |
+| PUT | `/account/organization/logo` |
+| DELETE | `/account/organization/logo` |
+| GET | `/account/plan` |
+| GET | `/account/support-access` |
 
 ### Agent
 
 | Method | Path |
 |---|---|
 | POST | `/agent/chat` |
+| POST | `/agent/chat/stream` |
 | GET | `/agent/conversations` |
 | GET | `/agent/conversations/{conversation_id}` |
 | DELETE | `/agent/conversations/{conversation_id}` |
@@ -39,6 +48,22 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | DELETE | `/agent/messages/{message_id}/feedback` |
 | GET | `/agent/conversations/{conversation_id}/feedback` |
 | GET | `/ai-quality/overview` |
+
+### Analytics
+
+| Method | Path |
+|---|---|
+| GET | `/analytics/overview` |
+| GET | `/analytics/revenue` |
+| GET | `/analytics/leads` |
+
+### Analytics Ai
+
+| Method | Path |
+|---|---|
+| GET | `/analytics/schema` |
+| POST | `/analytics/query` |
+| POST | `/analytics/ask` |
 
 ### Approvals
 
@@ -61,6 +86,16 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/auth/forgot-password` |
 | POST | `/auth/reset-password` |
 
+### Custom Fields
+
+| Method | Path |
+|---|---|
+| GET | `/custom-fields` |
+| POST | `/custom-fields` |
+| PUT | `/custom-fields/order` |
+| PATCH | `/custom-fields/{field_id}` |
+| DELETE | `/custom-fields/{field_id}` |
+
 ### Dashboard
 
 | Method | Path |
@@ -68,9 +103,6 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | GET | `/dashboard/overview` |
 | GET | `/dashboard/briefing` |
 | POST | `/dashboard/briefing/summary` |
-| GET | `/analytics/overview` |
-| GET | `/analytics/revenue` |
-| GET | `/analytics/leads` |
 
 ### Documents
 
@@ -85,25 +117,14 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | DELETE | `/documents/{document_id}` |
 | POST | `/documents/{document_id}/reindex` |
 
-### Email Templates
-
-| Method | Path |
-|---|---|
-| GET | `/email-templates/meta` |
-| GET | `/email-templates` |
-| POST | `/email-templates` |
-| PUT | `/email-templates/{template_id}` |
-| DELETE | `/email-templates/{template_id}` |
-| POST | `/email-templates/{template_id}/render` |
-
 ### Emails
 
 | Method | Path |
 |---|---|
 | GET | `/emails/meta` |
 | POST | `/emails/drafts` |
-| POST | `/emails/drafts/from-template` |
 | GET | `/emails/drafts` |
+| POST | `/emails/drafts/from-template` |
 | GET | `/emails/drafts/{draft_id}` |
 | PATCH | `/emails/drafts/{draft_id}` |
 | DELETE | `/emails/drafts/{draft_id}` |
@@ -124,19 +145,12 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 |---|---|
 | GET | `/health` |
 
-### Insights
+### Invites
 
 | Method | Path |
 |---|---|
-| GET | `/analytics/schema` |
-| POST | `/analytics/query` |
-| POST | `/analytics/ask` |
-
-### Lead Contact
-
-| Method | Path |
-|---|---|
-| POST | `/leads/{lead_id}/contact` |
+| GET | `/invites/{token}` |
+| POST | `/invites/{token}/accept` |
 
 ### Lead Forms
 
@@ -145,8 +159,8 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | GET | `/lead-forms` |
 | POST | `/lead-forms` |
 | PATCH | `/lead-forms/{form_id}` |
-| POST | `/lead-forms/{form_id}/rotate` |
 | DELETE | `/lead-forms/{form_id}` |
+| POST | `/lead-forms/{form_id}/rotate` |
 
 ### Lead Import
 
@@ -156,22 +170,13 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/leads/import/preview` |
 | POST | `/leads/import` |
 
-### Lead Notes
-
-| Method | Path |
-|---|---|
-| GET | `/leads/{lead_id}/notes` |
-| POST | `/leads/{lead_id}/notes` |
-| PATCH | `/leads/{lead_id}/notes/{note_id}` |
-| DELETE | `/leads/{lead_id}/notes/{note_id}` |
-
 ### Leads
 
 | Method | Path |
 |---|---|
 | GET | `/leads` |
-| GET | `/leads/cities` |
 | POST | `/leads` |
+| GET | `/leads/cities` |
 | POST | `/leads/bulk-delete` |
 | POST | `/leads/bulk-update` |
 | GET | `/leads/{lead_id}` |
@@ -179,6 +184,16 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | DELETE | `/leads/{lead_id}` |
 | POST | `/leads/{lead_id}/ask` |
 | GET | `/leads/{lead_id}/activity` |
+| POST | `/leads/{lead_id}/contact` |
+
+### Notes
+
+| Method | Path |
+|---|---|
+| GET | `/leads/{lead_id}/notes` |
+| POST | `/leads/{lead_id}/notes` |
+| PATCH | `/leads/{lead_id}/notes/{note_id}` |
+| DELETE | `/leads/{lead_id}/notes/{note_id}` |
 
 ### Notifications
 
@@ -198,6 +213,20 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | GET | `/activity` |
 | GET | `/activity/export.csv` |
 
+### Platform
+
+| Method | Path |
+|---|---|
+| GET | `/platform/overview` |
+| GET | `/platform/companies` |
+| GET | `/platform/companies/{company_id}` |
+| PATCH | `/platform/companies/{company_id}/plan` |
+| POST | `/platform/companies/{company_id}/suspend` |
+| POST | `/platform/companies/{company_id}/unsuspend` |
+| POST | `/platform/companies/{company_id}/view-sessions` |
+| POST | `/platform/view-sessions/{session_id}/end` |
+| GET | `/platform/audit` |
+
 ### Public Forms
 
 | Method | Path |
@@ -212,6 +241,16 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | GET | `/reports/summary` |
 | GET | `/reports/leads.csv` |
 | GET | `/reports/sales.csv` |
+
+### Roles
+
+| Method | Path |
+|---|---|
+| GET | `/roles` |
+| POST | `/roles` |
+| PUT | `/roles/employee-scope` |
+| PATCH | `/roles/{role_id}` |
+| DELETE | `/roles/{role_id}` |
 
 ### Sales
 
@@ -243,11 +282,41 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 
 | Method | Path |
 |---|---|
+| GET | `/team/invites` |
+| POST | `/team/invites` |
+| DELETE | `/team/invites/{invite_id}` |
 | GET | `/team` |
 | POST | `/team` |
 | PATCH | `/team/{profile_id}` |
 | DELETE | `/team/{profile_id}` |
 | POST | `/team/{profile_id}/reset-2fa` |
+
+### Teams
+
+| Method | Path |
+|---|---|
+| GET | `/teams` |
+| POST | `/teams` |
+| PATCH | `/teams/{team_id}` |
+| DELETE | `/teams/{team_id}` |
+| PUT | `/teams/{team_id}/members` |
+| GET | `/assignment-rules` |
+| POST | `/assignment-rules` |
+| POST | `/assignment-rules/reorder` |
+| POST | `/assignment-rules/apply` |
+| PATCH | `/assignment-rules/{rule_id}` |
+| DELETE | `/assignment-rules/{rule_id}` |
+
+### Templates
+
+| Method | Path |
+|---|---|
+| GET | `/email-templates/meta` |
+| GET | `/email-templates` |
+| POST | `/email-templates` |
+| PUT | `/email-templates/{template_id}` |
+| DELETE | `/email-templates/{template_id}` |
+| POST | `/email-templates/{template_id}/render` |
 
 ### Two Factor
 
@@ -287,3 +356,5 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | DELETE | `/workflows/{workflow_id}` |
 | POST | `/workflows/{workflow_id}/execute` |
 | GET | `/workflows/{workflow_id}/executions` |
+
+_176 endpoints._

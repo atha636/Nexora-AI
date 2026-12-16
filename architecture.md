@@ -31,6 +31,14 @@ Backend layout: `app/api/v1` (thin routes) -> `app/services` (business logic) ->
 - Defence in depth on Postgres: Row Level Security policies (`tenant_isolation` on the `app.current_org` session setting, FORCE RLS) and a restricted application role. Public lead forms use a narrow `public_lookup` policy keyed on the form slug.
 - SQLite (dev/tests) has no RLS; isolation there rests on the application layer, which the test suite covers.
 
+## Roles, teams and companies
+
+Beyond the four built-in roles, a company can define custom roles from named permissions; the backend checks permissions on every route. Teams scope which leads a member sees, and assignment rules route new leads. Each company can add its own lead fields (`custom_fields`, values in `leads.custom_data`, validated on every write). Invitations are join links bound to a role. Companies have a name, logo and plan (free, pro, enterprise) whose limits return HTTP 402 when exceeded.
+
+## Platform console
+
+A separate operator area (`/platform`). An account becomes an operator only through the command line (`python -m app.cli platform-admin add EMAIL`), and needs two-factor. Operators list and suspend companies, change plans, and open **support sessions**: a 30-minute, read-only token that is re-validated on every request. Read-only is enforced three ways: HTTP method, a database session that refuses writes, and a Postgres `READ ONLY` transaction with dedicated `platform_read` policies. Everything operators do is written to `platform_audit_log`.
+
 ## Authentication
 
 Signup creates a user, organization and owner membership. Login returns a short-lived JWT. Optional TOTP two-factor (RFC 6238, secret encrypted at rest, single-use codes, hashed backup codes, attempt throttling). Password reset does not bypass 2FA.
@@ -54,6 +62,8 @@ flowchart TD
   E --> B
   B -->|final answer| F[Structured response]
 ```
+
+Streaming: `POST /agent/chat/stream` runs the graph in a worker thread and sends server-sent events (tool start/end, answer tokens, final result). A cancel flag, checked before every model call, tool and token, stops the run when the browser disconnects or the user presses Stop.
 
 Loop limits stop runaway tool use; every run and tool call is recorded (`agent_runs`, `tool_executions`) with latency and token usage when available. Tools that change data or send email never act directly: they create an approval request.
 
@@ -79,7 +89,7 @@ Unauthenticated, so heavily defended: 192-bit slug, honeypot field, HMAC time to
 
 ## Frontend
 
-Route-per-page with protected routes, TanStack Query for server state, reusable UI components, skeleton/empty/error states, toasts, confirm dialogs, dark theme, responsive layout. The service worker never caches `/api/` responses.
+Route-per-page with protected routes, a collapsible sidebar (icon rail on desktop, focus-trapped drawer on phones), TanStack Query for server state, reusable UI components, skeleton/empty/error states, toasts, confirm dialogs, dark theme, responsive layout. The service worker never caches `/api/` responses.
 
 ## Free-tier constraints
 

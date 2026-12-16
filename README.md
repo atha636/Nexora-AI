@@ -49,7 +49,8 @@ Nexora puts one assistant in front of all of it. The assistant does not just cha
 ## 2. What you can do with it
 
 ### AI assistant
-- ChatGPT-style workspace with conversation history, markdown, tables, charts and source citations.
+- ChatGPT-style workspace with conversation history, markdown, sortable tables, charts and source citations.
+- **Live streaming answers**: words appear as the model writes them, each tool shows as it runs, and a **Stop** button cancels the run (server-sent events; falls back to a normal request if streaming is unavailable).
 - Tool-using agent (LangGraph) with a visible activity timeline for every answer.
 - Voice input in **English and Hindi** (browser Web Speech API).
 - Thumbs up/down on answers, with a reason for thumbs-down.
@@ -57,6 +58,8 @@ Nexora puts one assistant in front of all of it. The assistant does not just cha
 
 ### CRM
 - Leads with search, filters (city, priority, status), sorting, pagination, saved views and bulk actions.
+- **Custom fields** per company (text, number, date, choice, checkbox), validated on the server on every write.
+- **Teams and assignment rules**: leads can be scoped to a team and auto-assigned.
 - Lead detail page with activity timeline, notes with **@mentions**, tasks and reminders.
 - **Lead scoring** and a **sales forecast**.
 - **CSV / Excel import** with preview, validation and duplicate handling.
@@ -92,7 +95,10 @@ Nexora puts one assistant in front of all of it. The assistant does not just cha
 
 ### Platform
 - Sign up, log in, password reset, profile, organization membership.
-- Four roles: **owner, admin, manager, employee**, enforced in the backend.
+- Four built-in roles (**owner, admin, manager, employee**) plus **custom roles** built from named permissions, all enforced in the backend.
+- **Invitations** with a join link, company **branding** (name and logo), optional **two-factor login** (authenticator app, backup codes).
+- **Platform console** for the operator of the whole service: list companies, suspend or reactivate, set plans (free, pro, enterprise) and limits, open a **read-only, 30-minute support session**, and read an audit trail. Operators are promoted only from the command line, and two-factor is mandatory for them.
+- Collapsible sidebar (icon rail on desktop, drawer on phones).
 - In-app notifications, command palette, product tour, dark and light themes, English and Hindi UI.
 - Responsive from 320 px phones to wide desktops, with skeleton loaders, empty and error states, toasts and confirmation dialogs.
 
@@ -158,11 +164,13 @@ The agent is split into separate files rather than one large function:
 | `app/agent/tools.py` | Tool definitions, input validation, role checks |
 | `app/agent/graph.py` | Graph wiring and loop limits |
 | `app/agent/service.py` | Runs the graph, stores runs and messages, records traces |
-| `app/api/v1/agent.py` | HTTP routes for chat, conversations and traces |
+| `app/api/v1/agent.py` | HTTP routes for chat (normal and streaming), conversations and traces |
 
 **Tools** (each has a validated input schema and a minimum role):
 
 `search_leads` · `create_lead` · `update_lead` · `search_documents` · `get_sales_summary` · `get_lead_analytics` · `query_analytics` · `get_workflow_status` · `draft_email` · `request_approval`
+
+**Streaming.** `POST /agent/chat/stream` runs the same graph in a worker thread and relays events (`start`, `tool_start`, `tool_end`, `token`, `reset`, `done`/`error`) as server-sent events. The Groq client reads the provider's streamed response and reassembles tool calls from fragments. If the browser disconnects or the user presses Stop, a cancel flag is checked before each model call, before each tool and on every token, so the run ends quickly, is logged as stopped and saves no half-answer.
 
 **Safety behaviours**
 - A cap on tool rounds prevents infinite loops.
@@ -179,7 +187,9 @@ The agent is split into separate files rather than one large function:
 |---|---|
 | Cross-tenant access | Organization comes from the DB membership row. Other tenants' resources return **404**. |
 | Second wall | **PostgreSQL Row Level Security** on every tenant table (`ENABLE` + `FORCE`, policy on `app.current_org`). The API connects as a restricted role (`nexora_app`) that cannot bypass RLS. Tested against a real Postgres. |
-| Privilege escalation | Role checks in the backend (`require_role`); the UI only hides buttons. |
+| Privilege escalation | Role and permission checks in the backend; the UI only hides buttons. |
+| Platform operator access | Console routes return 404 to everyone else; operators need a flag set only from the CLI **and** two-factor. Support sessions are read-only at three layers (HTTP method, database session, Postgres `READ ONLY` transaction), expire in 30 minutes and are audited. |
+| Plan abuse | Per-plan limits on members, leads and documents enforced in the backend (HTTP 402). A suspended company is locked out server-side. |
 | Unapproved actions | Approval state is enforced server-side before execution. |
 | Unsafe SQL from the LLM | No free-form SQL. Predefined analytics specs, SELECT-only, allowlisted tables and columns, timeouts, row caps, optional read-only role. |
 | Prompt injection | Documents, notes and lead fields are data, not instructions; tools are role-gated and approvals gate side effects. |
@@ -224,9 +234,9 @@ Nexora-AI/
 │   │   ├── db/           # Models, session, tenancy (RLS binding)
 │   │   ├── schemas/      # Pydantic request/response models
 │   │   └── services/     # RAG, OCR, safe fetch, scoring, forecast, workflows, ...
-│   ├── alembic/versions/ # Migrations 0001 to 0016
+│   ├── alembic/versions/ # Migrations 0001 to 0022
 │   ├── evals/            # AI evaluation datasets and runner
-│   ├── scripts/          # seed_demo.py, app_role.sql, readonly_role.sql
+│   ├── scripts/          # seed_demo.py, gen_api_docs.py, app_role.sql, readonly_role.sql
 │   ├── tests/            # Pytest suite (including Postgres RLS tests)
 │   └── requirements.txt
 ├── frontend/
@@ -314,19 +324,21 @@ Frontend: `VITE_API_URL` points at the backend `/api/v1` base URL.
 
 ## 10. Database
 
-24 tables, UUID keys, foreign keys, indexes, timestamps, and an `organization_id` on every tenant row.
+33 tables, UUID keys, foreign keys, indexes, timestamps, and an `organization_id` on every tenant row.
 
 | Area | Tables |
 |---|---|
-| Identity | `organizations`, `profiles`, `organization_members` |
-| CRM | `leads`, `lead_notes`, `tasks`, `saved_views`, `sales`, `sales_goals`, `lead_forms` |
+| Identity | `organizations`, `profiles`, `organization_members`, `roles`, `invitations`, `backup_codes` |
+| Teams | `teams`, `team_members`, `assignment_rules` |
+| Platform | `support_sessions`, `platform_audit_log` |
+| CRM | `leads`, `custom_fields`, `lead_notes`, `tasks`, `saved_views`, `sales`, `sales_goals`, `lead_forms` |
 | Knowledge | `documents`, `document_chunks` (pgvector) |
 | AI | `conversations`, `messages`, `agent_runs`, `tool_executions`, `answer_feedback` |
 | Email and approvals | `email_drafts`, `email_templates`, `approval_requests` |
 | Automation | `workflows`, `workflow_executions` |
-| Platform | `activity_logs`, `notifications` |
+| Activity | `activity_logs`, `notifications` |
 
-Migrations are in `backend/alembic/versions/` (0001 to 0016). Each tenant table has RLS enabled and forced with a `tenant_isolation` policy; `lead_forms` also has a narrow `public_lookup` read policy so anonymous visitors can open one active form by its exact link.
+Migrations are in `backend/alembic/versions/` (0001 to 0022). Each tenant table has RLS enabled and forced with a `tenant_isolation` policy; `lead_forms` also has a narrow `public_lookup` read policy so anonymous visitors can open one active form by its exact link.
 
 SQLite (local dev and tests) has no RLS and no cascading deletes, so the code deletes children explicitly; Postgres is the production target.
 
@@ -339,10 +351,12 @@ All endpoints are under `/api/v1`, with automatic OpenAPI docs at `/docs`.
 | Area | Examples |
 |---|---|
 | Auth and account | `POST /auth/signup`, `POST /auth/login`, `GET /auth/me`, password reset |
-| Team | `GET/POST /team` (manager and above to add) |
+| Team | `/team`, `/teams`, assignment rules, `/roles`, invitations |
+| Custom fields | `/custom-fields` (manage with the settings permission) |
+| Platform console | `/platform/*` (operators only, two-factor required) |
 | Leads | `GET/POST /leads`, `GET/PATCH/DELETE /leads/{id}`, bulk actions, import, notes, scoring, forecast, contact links |
 | Documents | `POST /documents/upload`, `POST /documents/from-url`, `GET /documents`, `DELETE /documents/{id}`, `POST /documents/{id}/reindex`, ask |
-| Agent | `POST /agent/chat`, `GET /agent/conversations`, `GET /agent/runs/{id}`, `GET /agent/runs/{id}/trace`, message feedback |
+| Agent | `POST /agent/chat`, `POST /agent/chat/stream` (server-sent events), `GET /agent/conversations`, `GET /agent/runs/{id}`, `GET /agent/runs/{id}/trace`, message feedback |
 | Analytics | `GET /analytics/overview`, `/analytics/revenue`, `/analytics/leads`, natural-language questions |
 | Goals and reports | `/goals`, `/reports` |
 | Email | drafts, templates, approval-gated send |
@@ -378,13 +392,15 @@ npm run build
 
 | Suite | Result |
 |---|---|
-| Backend | 566 passed, 3 skipped (SQLite). Postgres runs of the RLS and newer test files pass. |
-| Frontend | 237 Vitest tests passed; type-check and production build clean |
-| Layout audits | Playwright checks at 320, 390, 768 and 1440 px, dark and light, no overflow |
+| Backend | 724 passed, 4 skipped (SQLite). Postgres runs of the RLS, platform-console and custom-field migrations pass. |
+| Frontend | 343 Vitest tests passed; type-check and production build clean |
+| Layout audits | Playwright crawl of 19 pages at five viewports (320 to 1440 px, dark and light, English and Hindi), no overflow |
 
 What the backend tests cover: authentication, CRUD, **organization isolation**, RLS on a real Postgres as the restricted role, RAG pipeline and retrieval, OCR, SSRF defences, AI tools, workflows, approvals, analytics, rate limits, CORS preflight for every method, and the public form's bot defences.
 
 **AI evaluation** (`backend/evals/`): datasets for retrieval quality and tool-selection accuracy, plus a runner with metrics. Run it with your own Groq key to measure the real model; offline runs use deterministic stand-ins and only check the plumbing.
+
+The full API list is generated from the app: `python -m scripts.gen_api_docs` rewrites `docs/api.md`.
 
 > **Honest note:** real Groq calls, real SMTP and public-internet fetches were not exercised in the build sandbox. Verify them once with your own keys.
 
@@ -421,6 +437,8 @@ Free tiers are fine for demos and portfolios. They are **not** suitable for real
 - **Email** is simulated by default. Real sending is optional and needs explicit configuration.
 - **Embeddings** download an ~90 MB model on first use, which matters on small free instances.
 - **Groq free tier** has request and token limits; long conversations or bursts can be throttled.
+- **Invitations and lead assignments are not emailed**; the join link is shown to the inviter to share.
+- **Custom fields** are not yet used by CSV import, public forms or the AI tools.
 - **Background jobs** run in the API process; a long-running worker queue is not included.
 - SQLite is for development only; it lacks RLS and cascading deletes.
 
@@ -428,13 +446,13 @@ Free tiers are fine for demos and portfolios. They are **not** suitable for real
 
 ## 15. Roadmap
 
+Done since the first version: two-factor login, audit export, installable PWA, workflow templates, custom roles, teams, invitations, branding, platform console, plans, custom fields, streaming answers.
+
 Planned next:
-- Two-factor login and audit-log export
-- Installable PWA
-- Workflow templates gallery
+- Company switcher (one person, several companies) and a drag-and-drop pipeline board
 - Deployment to Vercel, Render and Supabase with a live demo link
 - Redis-backed rate limiting and a proper job queue
-- Optional real email provider integration with delivery tracking
+- Real email delivery for invitations, assignments and approved emails, with delivery tracking
 
 ---
 
@@ -456,7 +474,7 @@ Planned next:
 
 Issues and pull requests are welcome. Please run the backend and frontend test suites before opening a PR, and never commit API keys, database credentials or private datasets.
 
-Add a `LICENSE` file (for example MIT) before publishing and state it here.
+See `LICENSE` for the license terms.
 
 ---
 
