@@ -37,7 +37,7 @@ class Limits:
     max_steps: int = 6  # model calls per run; the last one is made WITHOUT tools to force an answer
     max_tool_calls: int = 8  # tool executions per run
     max_calls_per_step: int = 4  # tool calls the model may request in one reply
-    max_output_tokens: int = 1500
+    max_output_tokens: int = 1800
 
 
 @dataclass

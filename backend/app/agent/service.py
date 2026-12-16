@@ -14,6 +14,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agent.context import gather
 from app.agent.graph import build_agent_graph, initial_state
 from app.agent.nodes import RunCancelled, AgentDeps, ToolRecord
 from app.agent.prompts import build_analyst_prompt, build_system_prompt
@@ -163,6 +164,7 @@ def run_chat(
     language: str = "en",
     emit=None,
     cancelled=None,
+    lead_id: uuid.UUID | None = None,
 ) -> ChatOutcome:
     convo = get_conversation(db, ctx, conversation_id) if conversation_id else None
     history = _history(db, convo.id) if convo else []
@@ -181,7 +183,13 @@ def run_chat(
         llm=llm,
         tool_ctx=ToolContext(db=db, auth=ctx, embedder=embedder, llm=llm),
         tools=TOOLS,
-        system_prompt=build_system_prompt(ctx.user.full_name, ctx.role, _org_name(db, ctx), language),
+        system_prompt=build_system_prompt(
+            ctx.user.full_name,
+            ctx.role_label or ctx.role,
+            _org_name(db, ctx),
+            language,
+            gather(db, ctx, conversation_id=convo.id if convo else None, lead_id=lead_id, keep_recent=HISTORY_MESSAGES).prompt_block(),
+        ),
         emit=emit,
         cancelled=cancelled,
     )

@@ -9,6 +9,7 @@ class ChatRequest(BaseModel):
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     conversation_id: uuid.UUID | None = None  # omit to start a new conversation
     language: Literal["en", "hi"] = "en"  # the language the assistant replies in
+    lead_id: uuid.UUID | None = None  # a lead the person attached; ignored unless they may see it
 
 
 class MessageOut(BaseModel):
@@ -79,3 +80,27 @@ class RunOut(BaseModel):
     finished_at: datetime | None
     duration_ms: int | None
     tools: list[ToolExecutionOut]
+
+class MemoryIn(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
+
+
+class MemoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    text: str
+
+
+class ContextFact(BaseModel):
+    label: str
+    value: str
+
+
+class ContextOut(BaseModel):
+    profile: list[ContextFact]
+    snapshot: list[ContextFact]
+    memories: list[MemoryOut]
+    focus: dict | None
+    earlier_messages_summarised: bool
+    max_memories: int

@@ -8,17 +8,22 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.agent.context import MAX_MEMORIES, gather, list_memories
 from app.agent.nodes import RunCancelled
-from app.agent.service import AgentFailure, ConversationNotFound, get_conversation, run_chat
+from app.agent.service import HISTORY_MESSAGES, AgentFailure, ConversationNotFound, get_conversation, run_chat
 from app.core.ratelimit import rate_limit
 from app.api.deps import AuthContext, get_auth_context
-from app.db.models import AgentRun, AnswerFeedback, Conversation, Message, ToolExecution
+from app.db.models import AgentRun, AnswerFeedback, AssistantMemory, Conversation, Message, ToolExecution
 from app.db.session import get_db
 from app.schemas.agent import (
     ChatRequest,
     ChatResponse,
+    ContextFact,
+    ContextOut,
     ConversationDetail,
     ConversationOut,
+    MemoryIn,
+    MemoryOut,
     MessageOut,
     RunOut,
     ToolExecutionOut,
@@ -45,7 +50,7 @@ def chat(
     """Sends one message to the AI agent. It may call tools (search leads, read documents, ...)
     before answering. Every run and tool call is recorded and can be inspected afterwards."""
     try:
-        out = run_chat(db, ctx, llm, embedder, body.message, body.conversation_id, body.language)
+        out = run_chat(db, ctx, llm, embedder, body.message, body.conversation_id, body.language, lead_id=body.lead_id)
     except ConversationNotFound:
         raise _not_found() from None
     except LLMError as e:  # includes "not configured"; the message is safe to show
@@ -101,7 +106,7 @@ def chat_stream(
         try:
             out = run_chat(
                 db, ctx, llm, embedder, body.message, body.conversation_id, body.language,
-                emit=events.put, cancelled=stop.is_set,
+                lead_id=body.lead_id, emit=events.put, cancelled=stop.is_set,
             )
             events.put({"type": "done", **json.loads(_chat_response(out).model_dump_json())})
         except RunCancelled:
@@ -140,6 +145,63 @@ def chat_stream(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+# ------------------------------------------------------------------ what the assistant knows
+@router.get("/context", response_model=ContextOut)
+def read_context(
+    conversation_id: uuid.UUID | None = None,
+    lead_id: uuid.UUID | None = None,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+) -> ContextOut:
+    """The same facts the assistant is given, for the "What the assistant knows" panel."""
+    if conversation_id:
+        try:
+            get_conversation(db, ctx, conversation_id)
+        except ConversationNotFound:
+            raise _not_found() from None
+    info = gather(db, ctx, conversation_id=conversation_id, lead_id=lead_id, keep_recent=HISTORY_MESSAGES)
+    return ContextOut(
+        profile=[ContextFact(label=k, value=v) for k, v in info.profile],
+        snapshot=[ContextFact(label=k, value=v) for k, v in info.snapshot],
+        memories=[MemoryOut.model_validate(m) for m in info.memories],
+        focus=info.focus,
+        earlier_messages_summarised=bool(info.digest),
+        max_memories=MAX_MEMORIES,
+    )
+
+
+@router.post("/memory", response_model=MemoryOut, status_code=status.HTTP_201_CREATED)
+def add_memory(body: MemoryIn, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> AssistantMemory:
+    """Saved by the person, for themselves. The AI itself can never add or change these."""
+    mine = list_memories(db, ctx)
+    if len(mine) >= MAX_MEMORIES:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"You can keep up to {MAX_MEMORIES} memories. Remove one first.")
+    text = " ".join(body.text.split())
+    if any(m.text.lower() == text.lower() for m in mine):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The assistant already remembers that.")
+    row = AssistantMemory(organization_id=ctx.organization_id, user_id=ctx.user.id, text=text)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@router.delete("/memory/{memory_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_memory(memory_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> Response:
+    row = db.scalar(
+        select(AssistantMemory).where(
+            AssistantMemory.id == memory_id,
+            AssistantMemory.organization_id == ctx.organization_id,
+            AssistantMemory.user_id == ctx.user.id,
+        )
+    )
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Memory not found")
+    db.delete(row)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/conversations", response_model=list[ConversationOut])
