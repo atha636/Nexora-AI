@@ -2,6 +2,8 @@ import { getLang } from '../i18n/core'
 import axios from 'axios'
 import { readEvents } from './sse'
 import type {
+  AgentContext,
+  AgentMemory,
   ApplyResult,
   AssignmentRule,
   LeadScope,
@@ -440,11 +442,15 @@ export const agentApi = {
   conversation: async (id: string) => (await api.get<ConversationDetail>(`/agent/conversations/${id}`)).data,
   remove: async (id: string) => api.delete(`/agent/conversations/${id}`),
   // The agent may call several tools in a row, so allow more time than the default.
-  chat: async (message: string, conversationId: string | null) =>
+  context: async (conversationId: string | null, leadId: string | null) =>
+    (await api.get<AgentContext>('/agent/context', { params: { conversation_id: conversationId ?? undefined, lead_id: leadId ?? undefined } })).data,
+  addMemory: async (text: string) => (await api.post<AgentMemory>('/agent/memory', { text })).data,
+  removeMemory: async (id: string) => api.delete(`/agent/memory/${id}`),
+  chat: async (message: string, conversationId: string | null, leadId: string | null = null) =>
     (
       await api.post<ChatResponse>(
         '/agent/chat',
-        { message, conversation_id: conversationId, language: getLang() },
+        { message, conversation_id: conversationId, language: getLang(), lead_id: leadId },
         { timeout: 120_000 },
       )
     ).data,
@@ -457,6 +463,7 @@ export const agentApi = {
     conversationId: string | null,
     onEvent: (event: AgentStreamEvent) => void,
     signal?: AbortSignal,
+    leadId: string | null = null,
   ): Promise<ChatResponse> => {
     const support = supportStore.get()
     const token = support?.token ?? tokenStore.get()
@@ -465,7 +472,7 @@ export const agentApi = {
       method: 'POST',
       signal,
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ message, conversation_id: conversationId, language: getLang() }),
+      body: JSON.stringify({ message, conversation_id: conversationId, language: getLang(), lead_id: leadId }),
     })
     if (!res.ok || !res.body) {
       let detail = ''

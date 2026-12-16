@@ -1,6 +1,8 @@
 import { Logo } from '../components/ui/Logo'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowUp, Check, Square, BarChart3, BookOpen, Loader2, MessagesSquare, RotateCcw, Users, Zap, X, type LucideIcon } from 'lucide-react'
+import { AlertCircle, ArrowUp, Brain, Check, Square, BarChart3, BookOpen, Loader2, MessagesSquare, RotateCcw, Users, Zap, X, type LucideIcon } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import ContextPanel from '../components/assistant/ContextPanel'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ActivityBlock, ResultBlocks } from '../components/assistant/Blocks'
 import ConversationSidebar from '../components/assistant/ConversationSidebar'
@@ -187,6 +189,10 @@ export default function Assistant() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [params, setParams] = useSearchParams()
+  const leadId = params.get('lead') // a lead attached from its page ("Ask AI")
+  const [contextOpen, setContextOpen] = useState(false)
+  const detachLead = () => setParams({}, { replace: true })
   const [draft, setDraft] = useState('')
   const draftRef = useRef('')
   draftRef.current = draft
@@ -229,12 +235,12 @@ export default function Assistant() {
           return cur
         })
       try {
-        return await agentApi.chatStream(text, conversationId, onEvent, controller.signal)
+        return await agentApi.chatStream(text, conversationId, onEvent, controller.signal, leadId)
       } catch (e) {
         // No stream could be opened at all (old server, a proxy that buffers): fall back to the normal request.
         const status = (e as { status?: number }).status
         if (!controller.signal.aborted && (e instanceof TypeError || status === 404 || status === 405)) {
-          return agentApi.chat(text, conversationId)
+          return agentApi.chat(text, conversationId, leadId)
         }
         throw e
       } finally {
@@ -283,6 +289,12 @@ export default function Assistant() {
     },
   })
 
+  const attached = useQuery({
+    queryKey: ['agent-context', null, leadId],
+    queryFn: () => agentApi.context(null, leadId),
+    enabled: leadId !== null,
+  })
+  const leadChip = attached.data?.focus?.name ?? null
   const busy = send.isPending
   const messages = activeId ? (detail.data?.messages ?? []) : []
   const showEmpty = messages.length === 0 && pendingText === null && failure === null
@@ -357,6 +369,13 @@ export default function Assistant() {
             <h1 className="truncate text-base font-semibold">{activeId && detail.data ? detail.data.title : 'AI Assistant'}</h1>
             <p className="hidden text-xs text-slate-500 sm:block">Searches your leads, sales and documents. Answers come from your data.</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setContextOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-slate-300 hover:bg-navy-700"
+          >
+            <Brain className="h-4 w-4" aria-hidden /> What it knows
+          </button>
           <button
             type="button"
             onClick={() => setListOpen(true)}
@@ -462,6 +481,14 @@ export default function Assistant() {
         </div>
 
         <form onSubmit={onSubmit} className="border-t border-line p-3">
+          {leadId && leadChip && (
+            <p className="mb-2 inline-flex max-w-full items-center gap-2 rounded-full border border-electric/40 bg-electric/10 px-3 py-1 text-xs text-slate-200">
+              <span className="truncate">Asking about lead: <strong>{leadChip}</strong></span>
+              <button type="button" aria-label="Remove attached lead" onClick={detachLead} className="text-slate-400 hover:text-white">
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </p>
+          )}
           <div className="flex items-end gap-2 rounded-xl border border-line bg-navy-950 p-2 focus-within:border-electric">
             <textarea
               ref={inputRef}
@@ -497,6 +524,8 @@ export default function Assistant() {
           <p className="mt-1.5 hidden px-1 text-xs text-slate-600 sm:block">Enter to send · Shift+Enter for a new line · AI can make mistakes, so check important details.</p>
         </form>
       </section>
+
+      <ContextPanel open={contextOpen} onClose={() => setContextOpen(false)} conversationId={activeId} leadId={leadId} onDetachLead={detachLead} />
 
       <ConfirmDialog
         open={!!deleting}

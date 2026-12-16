@@ -1128,3 +1128,16 @@ export interface CustomField {
   options: string[] | null
   position: number
 }
+
+export interface AgentMemory {
+  id: string
+  text: string
+}
+export interface AgentContext {
+  profile: { label: string; value: string }[]
+  snapshot: { label: string; value: string }[]
+  memories: AgentMemory[]
+  focus: { id: string; name: string; company: string | null; city: string | null; status: string; priority: string; last_contacted: string } | null
+  earlier_messages_summarised: boolean
+  max_memories: number
+}

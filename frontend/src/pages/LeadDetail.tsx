@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Mail, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, Mail, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { PriorityBadge, StatusBadge } from '../components/leads/Badges'
@@ -135,6 +135,9 @@ export default function LeadDetail() {
           </div>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => navigate(`/assistant?lead=${l.id}`)}>
+            <Sparkles className="h-4 w-4" aria-hidden /> Ask AI
+          </Button>
           <Button variant="outline" onClick={() => setDrafting(true)}>
             <Mail className="h-4 w-4" aria-hidden /> Draft email
           </Button>

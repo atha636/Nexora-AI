@@ -10,7 +10,7 @@ vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { full_name: 'Olivia Own
 vi.mock('../components/ui/Toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 vi.mock('../lib/api', async (orig) => ({
   ...(await orig<typeof import('../lib/api')>()),
-  agentApi: { conversations: vi.fn(), conversation: vi.fn(), remove: vi.fn(), chat: vi.fn(), chatStream: vi.fn() },
+  agentApi: { conversations: vi.fn(), conversation: vi.fn(), remove: vi.fn(), chat: vi.fn(), chatStream: vi.fn(), context: vi.fn() },
 }))
 
 const answer = {
@@ -20,11 +20,11 @@ const answer = {
   run_id: 'r', trace_id: 't', usage: { steps: 1, tool_calls: 0, prompt_tokens: 1, completion_tokens: 1, duration_ms: 1 },
 }
 
-function renderPage() {
+function renderPage(url = '/') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
         <Assistant />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -85,5 +85,18 @@ describe('Assistant streaming', () => {
     renderPage()
     await userEvent.type(screen.getByLabelText('Message the assistant'), 'hi{Enter}')
     expect(await screen.findByRole('alert')).toHaveTextContent('The AI service is busy.')
+  })
+
+  it('attaches the lead from ?lead= and sends its id with the message', async () => {
+    vi.mocked(agentApi.context).mockResolvedValue({ focus: { id: 'l1', name: 'Asha Rao' } } as never)
+    vi.mocked(agentApi.chatStream).mockResolvedValue(answer as never)
+    vi.mocked(agentApi.conversation).mockResolvedValue({ ...answer.conversation, messages: [answer.user_message, answer.assistant_message] } as never)
+    renderPage('/?lead=l1')
+    expect(await screen.findByText('Asha Rao')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Message the assistant'), 'summarise this lead{Enter}')
+    await waitFor(() => expect(agentApi.chatStream).toHaveBeenCalled())
+    expect(vi.mocked(agentApi.chatStream).mock.calls[0][4]).toBe('l1')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove attached lead' }))
+    await waitFor(() => expect(screen.queryByText('Asha Rao')).not.toBeInTheDocument())
   })
 })
