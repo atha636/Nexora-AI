@@ -748,11 +748,18 @@ export interface LeadNote {
 
 // ---- Lead scoring and forecast ----
 export type ScoreBand = 'hot' | 'warm' | 'cold' | 'closed'
+export interface NextAction {
+  kind: 'email' | 'call' | 'task' | 'reach' | 'decide' | 'none'
+  title: string
+  detail: string
+  urgency: 'high' | 'normal' | 'low'
+}
 export interface LeadScore {
   lead_id: string
   score: number
   band: ScoreBand
   reasons: { label: string; points: number }[]
+  next_action?: NextAction | null
 }
 export interface HotLead extends LeadScore {
   name: string
@@ -1140,4 +1147,16 @@ export interface AgentContext {
   focus: { id: string; name: string; company: string | null; city: string | null; status: string; priority: string; last_contacted: string } | null
   earlier_messages_summarised: boolean
   max_memories: number
+}
+
+export interface TrustReport {
+  level: 'high' | 'medium' | 'low' | 'none'
+  checks: { key: string; status: 'ok' | 'warn' | 'info'; text: string }[]
+  tools: { name: string; status: string; summary: string | null; error: string | null; duration_ms: number; arguments: Record<string, unknown> }[]
+  sources: { number?: number; title?: string; document_title?: string; page?: number | null; cited?: boolean }[]
+  model: string | null
+  trace_id: string | null
+  duration_ms: number | null
+  prompt_tokens: number | null
+  completion_tokens: number | null
 }

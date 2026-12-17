@@ -33,6 +33,7 @@ export default function HotLeadsCard() {
                     {l.name}
                   </Link>
                   <p className="truncate text-xs text-slate-500">{[l.company, l.city].filter(Boolean).join(' · ') || l.status}</p>
+                  {l.next_action && l.next_action.kind !== 'none' && <p className="truncate text-xs text-electric">Next: {l.next_action.title}</p>}
                 </div>
                 <ScoreBadge band={l.band} score={l.score} title={l.reasons.map((r) => `${r.label} (${r.points})`).join(', ')} />
               </li>

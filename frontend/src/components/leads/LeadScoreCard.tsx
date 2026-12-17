@@ -1,10 +1,30 @@
 import { useQuery } from '@tanstack/react-query'
+import { ArrowRight } from 'lucide-react'
 import { Card, Skeleton } from '../ui/Card'
+import type { NextAction } from '../../lib/types'
 import ScoreBadge from './ScoreBadge'
 import { scoringApi } from '../../lib/api'
 
 /** Why a lead has the score it has: every point added or removed, in plain words. */
-export default function LeadScoreCard({ leadId }: { leadId: string }) {
+const URGENCY = { high: 'text-red-300 bg-red-400/10 border-red-400/30', normal: 'text-electric bg-electric/10 border-electric/30', low: 'text-slate-300 bg-white/5 border-line' }
+
+function NextActionBox({ a, onAction }: { a: NextAction; onAction?: (kind: NextAction['kind']) => void }) {
+  const actionable = a.kind === 'email' && onAction
+  return (
+    <div className={`mb-4 rounded-lg border px-3 py-2.5 ${URGENCY[a.urgency]}`}>
+      <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">Next best action{a.urgency === 'high' ? ' · do this soon' : ''}</p>
+      <p className="mt-0.5 text-sm font-semibold text-slate-100">{a.title}</p>
+      <p className="text-xs text-slate-300">{a.detail}</p>
+      {actionable && (
+        <button type="button" onClick={() => onAction(a.kind)} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-electric hover:underline">
+          Draft an email <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      )}
+    </div>
+  )
+}
+
+export default function LeadScoreCard({ leadId, onAction }: { leadId: string; onAction?: (kind: NextAction['kind']) => void }) {
   const q = useQuery({ queryKey: ['lead', leadId, 'score'], queryFn: () => scoringApi.lead(leadId) })
   if (q.isLoading) return <Skeleton className="h-24 w-full" />
   if (q.isError || !q.data) return null
@@ -17,6 +37,7 @@ export default function LeadScoreCard({ leadId }: { leadId: string }) {
       </div>
       {s.band !== 'closed' && (
         <>
+          {s.next_action && <NextActionBox a={s.next_action} onAction={onAction} />}
           <div
             role="meter"
             aria-label="Lead score"

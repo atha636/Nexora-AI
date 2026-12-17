@@ -4,6 +4,7 @@ import { readEvents } from './sse'
 import type {
   AgentContext,
   AgentMemory,
+  TrustReport,
   ApplyResult,
   AssignmentRule,
   LeadScope,
@@ -444,6 +445,7 @@ export const agentApi = {
   // The agent may call several tools in a row, so allow more time than the default.
   context: async (conversationId: string | null, leadId: string | null) =>
     (await api.get<AgentContext>('/agent/context', { params: { conversation_id: conversationId ?? undefined, lead_id: leadId ?? undefined } })).data,
+  trust: async (messageId: string) => (await api.get<TrustReport>(`/agent/messages/${messageId}/trust`)).data,
   addMemory: async (text: string) => (await api.post<AgentMemory>('/agent/memory', { text })).data,
   removeMemory: async (id: string) => api.delete(`/agent/memory/${id}`),
   chat: async (message: string, conversationId: string | null, leadId: string | null = null) =>

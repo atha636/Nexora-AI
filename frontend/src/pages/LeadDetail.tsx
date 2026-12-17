@@ -169,7 +169,7 @@ export default function LeadDetail() {
             ))}
           </dl>
         </Card>
-        <LeadScoreCard leadId={l.id} />
+        <LeadScoreCard leadId={l.id} onAction={(kind) => kind === 'email' && setDrafting(true)} />
         <LeadTasks leadId={l.id} />
         <LeadNotes leadId={l.id} />
         <LeadChat leadId={l.id} leadName={l.name} />

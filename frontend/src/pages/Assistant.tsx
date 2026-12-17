@@ -8,6 +8,7 @@ import { ActivityBlock, ResultBlocks } from '../components/assistant/Blocks'
 import ConversationSidebar from '../components/assistant/ConversationSidebar'
 import Markdown from '../components/assistant/Markdown'
 import AnswerRating from '../components/assistant/AnswerRating'
+import TrustButton from '../components/assistant/TrustPanel'
 import MessageActions, { followUps, usedWriteTool } from '../components/assistant/MessageActions'
 import { useTypewriter } from '../hooks/useTypewriter'
 import { ConfirmDialog } from '../components/ui/Modal'
@@ -99,6 +100,7 @@ function AssistantMessage({
             <ResultBlocks blocks={message.blocks} messageId={message.id} />
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {conversationId && <AnswerRating conversationId={conversationId} messageId={message.id} onToast={onToast} />}
+              {conversationId && <TrustButton messageId={message.id} />}
               {isLast && (
                 <MessageActions
                   text={message.content}
