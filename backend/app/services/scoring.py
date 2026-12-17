@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Lead, LeadNote, Task, utcnow
-from app.schemas.scoring import HotLead, LeadScore, Reason
+from app.schemas.scoring import HotLead, LeadScore, NextAction, Reason
 from app.services.task_reminders import aware
 
 BASE = 20
@@ -19,6 +19,36 @@ STATUS = {"new": 5, "contacted": 10, "qualified": 25}
 
 def band_for(score: int) -> str:
     return "hot" if score >= HOT else "warm" if score >= WARM else "cold"
+
+
+def next_action(lead: Lead, *, open_tasks: int, now: datetime) -> NextAction:
+    """The single most useful next step for an open lead, chosen by plain rules (first match wins).
+    Like the score, it is explainable: the detail says why."""
+    last = aware(lead.last_contacted_at) if lead.last_contacted_at else None
+    created = aware(lead.created_at)
+    hot = lead.priority == "high"
+    if not lead.email and not lead.phone:
+        return NextAction(kind="reach", title="Find a way to reach them", detail="There is no email or phone number yet. Add one so the team can make contact.", urgency="high" if hot else "normal")
+    if last is None:
+        waiting = max((now - created).days, 0)
+        how = ("email", "Send a short, personal first email.") if lead.email else ("call", "Give them a call to introduce yourself.")
+        return NextAction(
+            kind=how[0], title="Make first contact",
+            detail=f"Added {waiting} day{'s' if waiting != 1 else ''} ago and never contacted. {how[1]}",
+            urgency="high" if hot or waiting >= 3 else "normal",
+        )
+    days = max((now - last).days, 0)
+    if days > 14:
+        return NextAction(kind="email" if lead.email else "call", title="Re-engage", detail=f"No contact for {days} days. A friendly check-in keeps the lead from going cold.", urgency="high" if hot else "normal")
+    if lead.status == "qualified":
+        if open_tasks:
+            return NextAction(kind="decide", title="Move toward a decision", detail="They are qualified and a follow-up is planned. Prepare the proposal or next step before it.", urgency="normal")
+        return NextAction(kind="task", title="Plan the closing step", detail="They are qualified but nothing is planned. Add a follow-up task to propose terms.", urgency="high" if hot else "normal")
+    if days <= 3:
+        if open_tasks:
+            return NextAction(kind="none", title="Wait for their reply", detail="You contacted them recently and a follow-up is already planned.", urgency="low")
+        return NextAction(kind="task", title="Plan a follow-up", detail=f"Contacted {days} day{'s' if days != 1 else ''} ago. Add a task for about 3 days from now.", urgency="low")
+    return NextAction(kind="email" if lead.email else "call", title="Follow up", detail=f"Last contacted {days} days ago. A short follow-up keeps the conversation moving.", urgency="high" if hot and days > 7 else "normal")
 
 
 def score_lead(lead: Lead, *, open_tasks: int = 0, recent_notes: int = 0, now: datetime | None = None) -> LeadScore:
@@ -61,7 +91,7 @@ def score_lead(lead: Lead, *, open_tasks: int = 0, recent_notes: int = 0, now: d
         add("Team notes in the last 2 weeks", 5)
 
     score = max(0, min(100, sum(r.points for r in reasons)))
-    return LeadScore(lead_id=lead.id, score=score, band=band_for(score), reasons=reasons)
+    return LeadScore(lead_id=lead.id, score=score, band=band_for(score), reasons=reasons, next_action=next_action(lead, open_tasks=open_tasks, now=now))
 
 
 def _signals(db: Session, org_id: uuid.UUID, ids: list[uuid.UUID], now: datetime) -> tuple[dict, dict]:

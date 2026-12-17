@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.context import MAX_MEMORIES, gather, list_memories
 from app.agent.nodes import RunCancelled
+from app.agent.trust import evaluate, safe_arguments
 from app.agent.service import HISTORY_MESSAGES, AgentFailure, ConversationNotFound, get_conversation, run_chat
 from app.core.ratelimit import rate_limit
 from app.api.deps import AuthContext, get_auth_context
@@ -26,6 +27,8 @@ from app.schemas.agent import (
     MemoryOut,
     MessageOut,
     RunOut,
+    TrustOut,
+    TrustTool,
     ToolExecutionOut,
     UsageOut,
 )
@@ -202,6 +205,41 @@ def delete_memory(memory_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_cont
     db.delete(row)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/messages/{message_id}/trust", response_model=TrustOut)
+def message_trust(message_id: uuid.UUID, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> TrustOut:
+    """Why this answer can (or cannot) be trusted: the tools used, the sources, and automatic checks of the figures."""
+    msg = db.scalar(select(Message).where(Message.id == message_id, Message.organization_id == ctx.organization_id))
+    if msg is None or msg.role != "assistant":
+        raise _not_found()
+    try:
+        get_conversation(db, ctx, msg.conversation_id)  # only the person who had the conversation may inspect it
+    except ConversationNotFound:
+        raise _not_found() from None
+    question = db.scalar(
+        select(Message.content)
+        .where(Message.conversation_id == msg.conversation_id, Message.role == "user", Message.created_at <= msg.created_at)
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    ) or ""
+    verdict = evaluate(question=question, answer=msg.content, blocks=msg.blocks)
+    run = db.get(AgentRun, msg.run_id) if msg.run_id else None
+    tools = []
+    if run is not None and run.organization_id == ctx.organization_id:
+        for t in db.scalars(select(ToolExecution).where(ToolExecution.run_id == run.id).order_by(ToolExecution.sequence)):
+            tools.append(
+                TrustTool(
+                    name=t.tool_name, status=t.status, summary=t.summary, error=t.error_message,
+                    duration_ms=t.duration_ms, arguments=safe_arguments(t.arguments),
+                )
+            )
+    sources = next((b.get("sources", []) for b in (msg.blocks or []) if b.get("type") == "sources"), [])
+    return TrustOut(
+        level=verdict["level"], checks=verdict["checks"], tools=tools, sources=sources,
+        model=run.model if run else None, trace_id=run.trace_id if run else None, duration_ms=run.duration_ms if run else None,
+        prompt_tokens=run.prompt_tokens if run else None, completion_tokens=run.completion_tokens if run else None,
+    )
 
 
 @router.get("/conversations", response_model=list[ConversationOut])

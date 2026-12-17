@@ -104,3 +104,30 @@ class ContextOut(BaseModel):
     focus: dict | None
     earlier_messages_summarised: bool
     max_memories: int
+
+
+class TrustCheck(BaseModel):
+    key: str
+    status: str  # ok | warn | info
+    text: str
+
+
+class TrustTool(BaseModel):
+    name: str
+    status: str
+    summary: str | None
+    error: str | None
+    duration_ms: int
+    arguments: dict
+
+
+class TrustOut(BaseModel):
+    level: str  # high | medium | low | none
+    checks: list[TrustCheck]
+    tools: list[TrustTool]
+    sources: list[dict]
+    model: str | None
+    trace_id: str | None
+    duration_ms: int | None
+    prompt_tokens: int | None
+    completion_tokens: int | None

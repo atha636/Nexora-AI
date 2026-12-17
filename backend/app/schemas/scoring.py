@@ -11,11 +11,19 @@ class Reason(BaseModel):
     points: int
 
 
+class NextAction(BaseModel):
+    kind: Literal["email", "call", "task", "reach", "decide", "none"]
+    title: str
+    detail: str
+    urgency: Literal["high", "normal", "low"]
+
+
 class LeadScore(BaseModel):
     lead_id: uuid.UUID
     score: int  # 0-100; 0 for leads that are already won or lost
     band: Band
     reasons: list[Reason]
+    next_action: NextAction | None = None
 
 
 class HotLead(LeadScore):
