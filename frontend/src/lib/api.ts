@@ -172,20 +172,24 @@ api.interceptors.request.use((config) => {
 
 export const UNAUTHORIZED_EVENT = 'nexora:unauthorized'
 
+/** What to do when the server says our login is no longer valid. Shared by axios calls and the streaming chat. */
+export function handleUnauthorized(url: string): void {
+  if (supportStore.get() && !url.startsWith('/platform')) {
+    // The support view ended or ran out: go back to the console. The operator's own login is untouched.
+    supportStore.clear()
+    window.location.assign('/platform')
+    return
+  }
+  // A 401 on any call except login/signup means the session expired.
+  if (!url.startsWith('/auth/login') && !url.startsWith('/auth/signup')) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+  }
+}
+
 api.interceptors.response.use(
   (res) => res,
   (error) => {
-    // A 401 on any call except login/signup means the session expired.
-    const url: string = error?.config?.url ?? ''
-    if (error?.response?.status === 401 && supportStore.get() && !url.startsWith('/platform')) {
-      // The support view ended or ran out: go back to the console. The operator's own login is untouched.
-      supportStore.clear()
-      window.location.assign('/platform')
-      return Promise.reject(error)
-    }
-    if (error?.response?.status === 401 && !url.startsWith('/auth/login') && !url.startsWith('/auth/signup')) {
-      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
-    }
+    if (error?.response?.status === 401) handleUnauthorized(error?.config?.url ?? '')
     return Promise.reject(error)
   },
 )
@@ -476,6 +480,7 @@ export const agentApi = {
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ message, conversation_id: conversationId, language: getLang(), lead_id: leadId }),
     })
+    if (res.status === 401) handleUnauthorized('/agent/chat/stream') // same as every other call: back to login
     if (!res.ok || !res.body) {
       let detail = ''
       try {
