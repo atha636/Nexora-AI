@@ -25,7 +25,7 @@ def _get(db: Session, ctx: AuthContext, field_id: uuid.UUID) -> CustomField:
 
 def _need_options(field_type: str, options: list[str] | None) -> None:
     if field_type == "select" and not options:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A choice field needs at least one choice")
+        raise HTTPException(422, "A choice field needs at least one choice")
 
 
 @router.get("", response_model=list[CustomFieldOut])
@@ -69,7 +69,7 @@ def reorder(
 ):
     current = {f.id: f for f in fields_for(db, ctx.organization_id)}
     if set(body.ids) != set(current) or len(body.ids) != len(current):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Send every field exactly once")
+        raise HTTPException(422, "Send every field exactly once")
     for pos, fid in enumerate(body.ids):
         current[fid].position = pos
     db.commit()
@@ -87,7 +87,7 @@ def update_field(
     changes = body.model_dump(exclude_unset=True)
     if "options" in changes:
         if f.field_type != "select":
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Only choice fields have choices")
+            raise HTTPException(422, "Only choice fields have choices")
         _need_options(f.field_type, changes["options"])
     for k, v in changes.items():
         setattr(f, k, v)

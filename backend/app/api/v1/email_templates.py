@@ -69,7 +69,7 @@ def list_templates(ctx: AuthContext = Depends(get_auth_context), db: Session = D
 @router.post("", response_model=TemplateOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit("template", 30))])
 def create_template(body: TemplateCreate, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)) -> TemplateOut:
     if db.query(EmailTemplate).filter(EmailTemplate.organization_id == ctx.organization_id).count() >= MAX_TEMPLATES:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"An organization can have up to {MAX_TEMPLATES} templates.")
+        raise HTTPException(422, f"An organization can have up to {MAX_TEMPLATES} templates.")
     if _name_taken(db, ctx, body.name):
         raise HTTPException(status.HTTP_409_CONFLICT, "A template with that name already exists.")
     t = EmailTemplate(organization_id=ctx.organization_id, created_by=ctx.user.id, **body.model_dump())

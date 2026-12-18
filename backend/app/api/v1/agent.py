@@ -180,7 +180,7 @@ def add_memory(body: MemoryIn, ctx: AuthContext = Depends(get_auth_context), db:
     """Saved by the person, for themselves. The AI itself can never add or change these."""
     mine = list_memories(db, ctx)
     if len(mine) >= MAX_MEMORIES:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"You can keep up to {MAX_MEMORIES} memories. Remove one first.")
+        raise HTTPException(422, f"You can keep up to {MAX_MEMORIES} memories. Remove one first.")
     text = " ".join(body.text.split())
     if any(m.text.lower() == text.lower() for m in mine):
         raise HTTPException(status.HTTP_409_CONFLICT, "The assistant already remembers that.")

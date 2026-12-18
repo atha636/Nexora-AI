@@ -170,9 +170,9 @@ def export_audit_log(
     start_day = since or today - timedelta(days=90)
     end_day = until or today
     if start_day > end_day:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "'since' must not be after 'until'")
+        raise HTTPException(422, "'since' must not be after 'until'")
     if (end_day - start_day).days > 366:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Please export at most a year at a time")
+        raise HTTPException(422, "Please export at most a year at a time")
     start = datetime.combine(start_day, time.min, tzinfo=timezone.utc)
     end = datetime.combine(end_day + timedelta(days=1), time.min, tzinfo=timezone.utc)
     where = [ActivityLog.organization_id == ctx.organization_id, ActivityLog.created_at >= start, ActivityLog.created_at < end]

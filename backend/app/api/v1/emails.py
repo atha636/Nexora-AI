@@ -72,7 +72,7 @@ def create_from_template(body: FromTemplate, ctx: AuthContext = Depends(get_auth
     """A draft from a saved template, filled in with the lead's details. No AI is involved, and nothing is sent."""
     t = get_template(db, ctx, body.template_id)
     if t.kind != "email":
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That template is for WhatsApp, not email.")
+        raise HTTPException(422, "That template is for WhatsApp, not email.")
     lead = get_visible_lead(db, ctx, body.lead_id)
     r = render_for_lead(db, ctx, t, lead)
     draft = EmailDraft(

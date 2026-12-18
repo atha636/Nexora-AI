@@ -50,7 +50,7 @@ def _members(db: Session, ctx: AuthContext, ids: list[uuid.UUID]) -> dict[uuid.U
     ).all()
     found = {pid: name for pid, name in rows}
     if len(found) != len(ids):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Someone you mentioned is not in your organization")
+        raise HTTPException(422, "Someone you mentioned is not in your organization")
     return found
 
 
@@ -98,7 +98,7 @@ def add_note(
     names = _members(db, ctx, body.mentions)
     count = db.query(LeadNote).filter(LeadNote.lead_id == lead_id).count()
     if count >= MAX_NOTES_PER_LEAD:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"A lead can have up to {MAX_NOTES_PER_LEAD} notes.")
+        raise HTTPException(422, f"A lead can have up to {MAX_NOTES_PER_LEAD} notes.")
     n = LeadNote(
         organization_id=ctx.organization_id, lead_id=lead_id, author_id=ctx.user.id, body=body.body,
         mentions=[str(i) for i in names],
@@ -134,7 +134,7 @@ def update_note(
     if "pinned" in changes and not (mine or _is_manager(ctx)):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the author or a manager can pin a note")
     if changes.get("body") is None and "body" in changes:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A note cannot be empty")
+        raise HTTPException(422, "A note cannot be empty")
     if "pinned" in changes and changes["pinned"] is not None:
         n.pinned = changes["pinned"]
     if "body" in changes or "mentions" in changes:

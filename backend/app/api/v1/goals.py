@@ -41,16 +41,16 @@ def list_goals(
 @router.post("", response_model=GoalOut, status_code=status.HTTP_201_CREATED)
 def create_goal(body: GoalCreate, ctx: AuthContext = Depends(require_permission("goals.manage")), db: Session = Depends(get_db)) -> GoalOut:
     if (reason := svc.can_set_for(body.month)) is not None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, reason)
+        raise HTTPException(422, reason)
     if body.salesperson_id is not None:
         member = db.scalar(
             select(OrganizationMember.id).where(OrganizationMember.profile_id == body.salesperson_id, OrganizationMember.organization_id == ctx.organization_id)
         )
         if member is None:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That person is not in your organization")
+            raise HTTPException(422, "That person is not in your organization")
     count = db.query(SalesGoal).filter(SalesGoal.organization_id == ctx.organization_id, SalesGoal.month == body.month).count()
     if count >= MAX_GOALS_PER_MONTH:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That month already has the maximum number of goals.")
+        raise HTTPException(422, "That month already has the maximum number of goals.")
     duplicate = db.scalar(
         select(SalesGoal.id).where(
             SalesGoal.organization_id == ctx.organization_id, SalesGoal.month == body.month, SalesGoal.metric == body.metric,
@@ -79,7 +79,7 @@ def create_goal(body: GoalCreate, ctx: AuthContext = Depends(require_permission(
 def update_goal(goal_id: uuid.UUID, body: GoalUpdate, ctx: AuthContext = Depends(require_permission("goals.manage")), db: Session = Depends(get_db)) -> GoalOut:
     goal = _get(db, ctx, goal_id)
     if (reason := svc.can_set_for(goal.month)) is not None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Goals for past months are final.")
+        raise HTTPException(422, "Goals for past months are final.")
     goal.target = Decimal(str(round(body.target, 2)))
     goal.achieved_notified_at = None  # a new target can be reached (and announced) again
     log_activity(db, ctx, entity_type="goal", entity_id=goal.id, action="goal.changed", details={"month": goal.month})
