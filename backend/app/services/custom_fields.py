@@ -1,98 +1,112 @@
-"""Custom lead fields: the company defines them, and every value is checked against its definition on every write.
+"""Custom lead fields. Everyone signed in can read the definitions (the lead form needs them); only people who may
+change company settings can add, rename, reorder or remove them."""
 
-Values live in `leads.custom_data` keyed by the field's key. Unknown keys are refused (so nobody can stash arbitrary
-data on a lead), and a value that no longer fits is refused with a plain message. Sending null or "" clears a value.
-"""
-
-import math
-import re
-import unicodedata
 import uuid
-from datetime import date
 
-from fastapi import HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
 from app.db.models import CustomField
+from app.db.session import get_db
+from app.schemas.custom_field import CustomFieldCreate, CustomFieldOrder, CustomFieldOut, CustomFieldUpdate
+from app.services.custom_fields import MAX_FIELDS, fields_for, make_key
 
-MAX_FIELDS = 20
-MAX_TEXT = 500
-
-
-def make_key(label: str, taken: set[str]) -> str:
-    """"Budget (INR)" -> "budget_inr"; adds _2, _3 ... when the key is already used."""
-    ascii_label = unicodedata.normalize("NFKD", label).encode("ascii", "ignore").decode()
-    base = re.sub(r"[^a-z0-9]+", "_", ascii_label.lower()).strip("_")[:30] or "field"
-    if not base[0].isalpha():
-        base = f"f_{base}"
-    key, n = base, 2
-    while key in taken:
-        key = f"{base}_{n}"
-        n += 1
-    return key
+router = APIRouter(prefix="/custom-fields", tags=["custom-fields"])
 
 
-def fields_for(db: Session, org_id: uuid.UUID) -> list[CustomField]:
-    return list(
-        db.scalars(
-            select(CustomField).where(CustomField.organization_id == org_id).order_by(CustomField.position, CustomField.created_at)
-        )
+def _get(db: Session, ctx: AuthContext, field_id: uuid.UUID) -> CustomField:
+    f = db.scalar(select(CustomField).where(CustomField.id == field_id, CustomField.organization_id == ctx.organization_id))
+    if f is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Field not found")
+    return f
+
+
+def _need_options(field_type: str, options: list[str] | None) -> None:
+    if field_type == "select" and not options:
+        raise HTTPException(422, "A choice field needs at least one choice")
+
+
+@router.get("", response_model=list[CustomFieldOut])
+def list_fields(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)):
+    return fields_for(db, ctx.organization_id)
+
+
+@router.post("", response_model=CustomFieldOut, status_code=status.HTTP_201_CREATED)
+def create_field(
+    body: CustomFieldCreate,
+    ctx: AuthContext = Depends(require_permission("settings.manage")),
+    db: Session = Depends(get_db),
+):
+    existing = fields_for(db, ctx.organization_id)
+    if len(existing) >= MAX_FIELDS:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"A company can have at most {MAX_FIELDS} custom fields")
+    if body.field_type != "select":
+        body.options = None
+    _need_options(body.field_type, body.options)
+    f = CustomField(
+        organization_id=ctx.organization_id,
+        key=make_key(body.label, {x.key for x in existing}),
+        label=body.label,
+        field_type=body.field_type,
+        options=body.options,
+        position=len(existing),
     )
+    db.add(f)
+    db.flush()
+    log_activity(db, ctx, entity_type="custom_field", entity_id=f.id, action="custom_field.created", details={"label": f.label})
+    db.commit()
+    db.refresh(f)
+    return f
 
 
-def _bad(label: str, why: str) -> HTTPException:
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{label}: {why}")
+@router.put("/order", response_model=list[CustomFieldOut])
+def reorder(
+    body: CustomFieldOrder,
+    ctx: AuthContext = Depends(require_permission("settings.manage")),
+    db: Session = Depends(get_db),
+):
+    current = {f.id: f for f in fields_for(db, ctx.organization_id)}
+    if set(body.ids) != set(current) or len(body.ids) != len(current):
+        raise HTTPException(422, "Send every field exactly once")
+    for pos, fid in enumerate(body.ids):
+        current[fid].position = pos
+    db.commit()
+    return fields_for(db, ctx.organization_id)
 
 
-def _check_value(f: CustomField, v):
-    if f.field_type == "text":
-        if not isinstance(v, str):
-            raise _bad(f.label, "must be text")
-        v = v.strip()
-        if len(v) > MAX_TEXT:
-            raise _bad(f.label, f"is too long (at most {MAX_TEXT} characters)")
-        return v or None
-    if f.field_type == "number":
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-            raise _bad(f.label, "must be a number")
-        if abs(v) > 1e15:
-            raise _bad(f.label, "is too large")
-        return v
-    if f.field_type == "date":
-        try:
-            if not isinstance(v, str):
-                raise ValueError
-            return date.fromisoformat(v).isoformat()
-        except ValueError:
-            raise _bad(f.label, "must be a date (YYYY-MM-DD)") from None
-    if f.field_type == "select":
-        if v not in (f.options or []):
-            raise _bad(f.label, "must be one of the listed choices")
-        return v
-    if f.field_type == "checkbox":
-        if not isinstance(v, bool):
-            raise _bad(f.label, "must be yes or no")
-        return v
-    raise _bad(f.label, "has an unknown type")  # pragma: no cover
+@router.patch("/{field_id}", response_model=CustomFieldOut)
+def update_field(
+    field_id: uuid.UUID,
+    body: CustomFieldUpdate,
+    ctx: AuthContext = Depends(require_permission("settings.manage")),
+    db: Session = Depends(get_db),
+):
+    f = _get(db, ctx, field_id)
+    changes = body.model_dump(exclude_unset=True)
+    if "options" in changes:
+        if f.field_type != "select":
+            raise HTTPException(422, "Only choice fields have choices")
+        _need_options(f.field_type, changes["options"])
+    for k, v in changes.items():
+        setattr(f, k, v)
+    log_activity(db, ctx, entity_type="custom_field", entity_id=f.id, action="custom_field.updated", details={"label": f.label})
+    db.commit()
+    db.refresh(f)
+    return f
 
 
-def merge_values(db: Session, org_id: uuid.UUID, incoming: dict | None, existing: dict | None = None) -> dict:
-    """The lead's new custom_data: `existing` with `incoming` applied. Raises 422 on an unknown key or a bad value."""
-    result = dict(existing or {})
-    if not incoming:
-        return result
-    defs = {f.key: f for f in fields_for(db, org_id)}
-    for key, value in incoming.items():
-        f = defs.get(key)
-        if f is None:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Unknown custom field “{key}”")
-        if value is None or (isinstance(value, str) and not value.strip()):
-            result.pop(key, None)
-            continue
-        cleaned = _check_value(f, value)
-        if cleaned is None:
-            result.pop(key, None)
-        else:
-            result[key] = cleaned
-    return result
+@router.delete("/{field_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_field(
+    field_id: uuid.UUID,
+    ctx: AuthContext = Depends(require_permission("settings.manage")),
+    db: Session = Depends(get_db),
+):
+    """Removes the field. Values already typed into leads are no longer shown or accepted."""
+    f = _get(db, ctx, field_id)
+    label = f.label
+    db.delete(f)
+    log_activity(db, ctx, entity_type="custom_field", entity_id=field_id, action="custom_field.deleted", details={"label": label})
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

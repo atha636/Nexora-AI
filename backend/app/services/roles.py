@@ -27,7 +27,7 @@ def forbidden(msg: str) -> HTTPException:
 def validate_keys(keys: list[str]) -> frozenset[str]:
     unknown = sorted(set(keys) - ALL)
     if unknown:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Unknown permission: {unknown[0]}")
+        raise HTTPException(422, f"Unknown permission: {unknown[0]}")
     return frozenset(keys)
 
 
