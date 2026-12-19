@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token, decode_support_token
@@ -114,9 +114,13 @@ def _support_context(request: Request, db: Session, admin_id: str, session_id: s
     """A platform operator's read-only view of one company. Checked on EVERY request, not only when it starts:
     the session must still be open and unexpired, and the operator must still be a platform admin with 2FA."""
     try:
-        sess = db.get(SupportSession, uuid.UUID(session_id))
+        sid = uuid.UUID(session_id)
     except ValueError:
         raise _unauthorized()
+    if db.get_bind().dialect.name == "postgresql":
+        # The one narrow key that lets this request find its own support session (and log itself); see migration 0024.
+        db.execute(text("SELECT set_config('app.support_session', :sid, true)"), {"sid": str(sid)})
+    sess = db.get(SupportSession, sid)
     now = datetime.now(timezone.utc)
     if sess is None or str(sess.admin_id) != admin_id or sess.ended_at is not None or _aware(sess.expires_at) <= now:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This support session has ended", headers={"WWW-Authenticate": "Bearer"})

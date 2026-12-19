@@ -10,6 +10,7 @@ from app.db.tenancy import ReadOnlySession
 from app.api.v1 import account, agent, custom_fields, ai_quality, lead_import, two_factor, lead_forms, public_forms, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, invites, platform, roles, teams, leads, notifications, observability, sales, tasks, reports, team, views, workflows
 from app.core.config import get_settings
 from app.core.logging_safety import install_redaction
+from app.core.ratelimit import identity, limiter
 from app.db.session import get_session_factory
 from app.services.sweeper import sweep_stuck_runs
 
@@ -85,6 +86,25 @@ async def reject_oversized_uploads(request: Request, call_next):
         declared = request.headers.get("content-length")
         if declared and declared.isdigit() and int(declared) > settings.max_upload_bytes + 1024 * 1024:
             return JSONResponse({"detail": "The file is too large."}, status_code=413)
+    return await call_next(request)
+
+
+WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+
+
+@app.middleware("http")
+async def write_ceiling(request: Request, call_next):
+    """A generous ceiling on how fast one person can change data, on top of the stricter limits on sensitive
+    endpoints. It stops a stolen token or a runaway script from hammering the database."""
+    current = get_settings()  # read per request, like the other limiters, so a changed setting takes effect at once
+    if current.rate_limit_enabled and request.method in WRITE_METHODS and request.url.path.startswith("/api/v1"):
+        retry = limiter.hit(f"write:{identity(request)}", current.write_limit_per_minute, 60)
+        if retry:
+            return JSONResponse(
+                {"detail": f"Too many changes in a short time. Please wait {retry} seconds and try again."},
+                status_code=429,
+                headers={"Retry-After": str(retry)},
+            )
     return await call_next(request)
 
 
