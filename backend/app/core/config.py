@@ -59,6 +59,7 @@ class Settings(BaseSettings):
 
     # ---- Security and reliability (Phase 10) ----
     rate_limit_enabled: bool = True
+    write_limit_per_minute: int = 240  # one signed-in person (or address) may change data this often; a ceiling, not a target
     # Set TRUST_PROXY_HEADERS=true behind a proxy that sets X-Forwarded-For (Render does), so rate limits
     # count real client addresses. Leave false when the API is reachable directly.
     trust_proxy_headers: bool = False

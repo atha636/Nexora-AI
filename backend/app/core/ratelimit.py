@@ -55,7 +55,7 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _identity(request: Request) -> str:
+def identity(request: Request) -> str:
     """Signed-in users are limited per account (so many users behind one office address don't share a limit)."""
     auth = request.headers.get("authorization", "")
     if auth.lower().startswith("bearer "):
@@ -77,7 +77,7 @@ def rate_limit(name: str, limit: int, window: int = 60):
     def dependency(request: Request) -> None:
         if not get_settings().rate_limit_enabled:
             return
-        retry = limiter.hit(f"{name}:{_identity(request)}", limit, window)
+        retry = limiter.hit(f"{name}:{identity(request)}", limit, window)
         if retry:
             raise too_many(retry)
 
