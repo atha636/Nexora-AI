@@ -13,6 +13,14 @@ GRANT USAGE ON SCHEMA public TO nexora_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO nexora_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO nexora_app;
 
+-- The platform audit log is append-only: the app may add rows, never change or remove them (see migration 0024).
+DO $$
+BEGIN
+  IF to_regclass('public.platform_audit_log') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE, TRUNCATE ON platform_audit_log FROM nexora_app;
+  END IF;
+END $$;
+
 -- Supabase only: the auto-generated REST API must not reach these tables at all.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
