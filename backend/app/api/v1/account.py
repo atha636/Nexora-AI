@@ -9,6 +9,7 @@ from app.api.deps import AuthContext, get_auth_context, log_activity, require_pe
 from app.core.security import hash_password, verify_password
 from sqlalchemy import select
 
+from app.core.ratelimit import rate_limit
 from app.db.models import Organization, Profile, SupportSession
 from app.db.session import get_db
 from app.schemas.account import OrganizationUpdate, PasswordChange, ProfileUpdate
@@ -34,7 +35,7 @@ def update_profile(
     return _me(ctx, db.get(Organization, ctx.organization_id))
 
 
-@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(rate_limit("password", 5))])
 def change_password(
     body: PasswordChange, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)
 ) -> None:

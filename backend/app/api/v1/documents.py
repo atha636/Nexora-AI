@@ -198,7 +198,7 @@ def list_documents(ctx: AuthContext = Depends(get_auth_context), db: Session = D
     )
 
 
-@router.post("/search", response_model=SearchResponse)
+@router.post("/search", response_model=SearchResponse, dependencies=[Depends(rate_limit("doc_search", 60))])
 def search_documents(
     body: SearchRequest,
     ctx: AuthContext = Depends(get_auth_context),
@@ -272,7 +272,7 @@ def delete_document(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{document_id}/reindex", response_model=DocumentOut, status_code=status.HTTP_202_ACCEPTED)
+@router.post("/{document_id}/reindex", response_model=DocumentOut, status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(rate_limit("reindex", 10))])
 def reindex_document(
     document_id: uuid.UUID,
     background_tasks: BackgroundTasks,
