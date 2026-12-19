@@ -392,13 +392,15 @@ npm run build
 
 | Suite | Result |
 |---|---|
-| Backend | 724 passed, 4 skipped (SQLite). Postgres runs of the RLS, platform-console and custom-field migrations pass. |
-| Frontend | 343 Vitest tests passed; type-check and production build clean |
+| Backend | 757 passed, 4 skipped (SQLite). Postgres runs of the RLS, platform-console and custom-field migrations pass. |
+| Frontend | 357 Vitest tests passed; type-check and production build clean |
 | Layout audits | Playwright crawl of 19 pages at five viewports (320 to 1440 px, dark and light, English and Hindi), no overflow |
 
 What the backend tests cover: authentication, CRUD, **organization isolation**, RLS on a real Postgres as the restricted role, RAG pipeline and retrieval, OCR, SSRF defences, AI tools, workflows, approvals, analytics, rate limits, CORS preflight for every method, and the public form's bot defences.
 
 **AI evaluation** (`backend/evals/`): datasets for retrieval quality and tool-selection accuracy, plus a runner with metrics. Run it with your own Groq key to measure the real model; offline runs use deterministic stand-ins and only check the plumbing.
+
+A written threat model (threats, controls, the test that proves each, and what is not covered) is in `docs/threat-model.md`.
 
 The full API list is generated from the app: `python -m scripts.gen_api_docs` rewrites `docs/api.md`.
 
