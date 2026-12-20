@@ -35,6 +35,10 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 |---|---|
 | POST | `/agent/chat` |
 | POST | `/agent/chat/stream` |
+| GET | `/agent/context` |
+| POST | `/agent/memory` |
+| DELETE | `/agent/memory/{memory_id}` |
+| GET | `/agent/messages/{message_id}/trust` |
 | GET | `/agent/conversations` |
 | GET | `/agent/conversations/{conversation_id}` |
 | DELETE | `/agent/conversations/{conversation_id}` |
@@ -185,6 +189,19 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/leads/{lead_id}/ask` |
 | GET | `/leads/{lead_id}/activity` |
 | POST | `/leads/{lead_id}/contact` |
+
+### Meetings
+
+| Method | Path |
+|---|---|
+| GET | `/meetings` |
+| POST | `/meetings` |
+| GET | `/meetings/{meeting_id}` |
+| PATCH | `/meetings/{meeting_id}` |
+| DELETE | `/meetings/{meeting_id}` |
+| GET | `/meetings/{meeting_id}/calendar.ics` |
+| POST | `/meetings/{meeting_id}/notes/draft` |
+| POST | `/meetings/{meeting_id}/notes/apply` |
 
 ### Notes
 
@@ -357,4 +374,4 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/workflows/{workflow_id}/execute` |
 | GET | `/workflows/{workflow_id}/executions` |
 
-_176 endpoints._
+_188 endpoints._
