@@ -1160,3 +1160,46 @@ export interface TrustReport {
   prompt_tokens: number | null
   completion_tokens: number | null
 }
+
+
+// ---------- meetings ----------
+export interface Meeting {
+  id: string
+  lead_id: string
+  lead_name: string | null
+  organizer_id: string | null
+  organizer_name: string | null
+  title: string
+  starts_at: string
+  duration_minutes: number
+  location: string | null
+  agenda: string | null
+  status: 'scheduled' | 'done' | 'cancelled'
+  summary: string | null
+  created_at: string
+}
+export interface MeetingList {
+  items: Meeting[]
+  total: number
+}
+export interface NewMeeting {
+  lead_id: string
+  title: string
+  starts_at: string
+  duration_minutes: number
+  location?: string | null
+  agenda?: string | null
+}
+export interface ProposedTask {
+  title: string
+  due_in_days: number | null
+}
+export interface MeetingNotesDraft {
+  summary: string
+  tasks: ProposedTask[]
+  model: string
+}
+export interface ApprovedNotes {
+  summary: string
+  tasks: { title: string; due_at: string | null }[]
+}

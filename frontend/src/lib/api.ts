@@ -2,6 +2,11 @@ import { getLang } from '../i18n/core'
 import axios from 'axios'
 import { readEvents } from './sse'
 import type {
+  ApprovedNotes,
+  Meeting,
+  MeetingList,
+  MeetingNotesDraft,
+  NewMeeting,
   AgentContext,
   AgentMemory,
   TrustReport,
@@ -599,6 +604,21 @@ export const tasksApi = {
   update: async (id: string, body: Partial<Pick<Task, 'title' | 'notes' | 'due_at' | 'assigned_to' | 'status'>>) =>
     (await api.patch<Task>(`/tasks/${id}`, body)).data,
   remove: async (id: string) => api.delete(`/tasks/${id}`),
+}
+
+// ---------- meetings ----------
+export const meetingsApi = {
+  list: async (params: { scope?: 'mine' | 'all'; state?: 'upcoming' | 'past' | 'all'; lead_id?: string }) =>
+    (await api.get<MeetingList>('/meetings', { params })).data,
+  create: async (body: NewMeeting) => (await api.post<Meeting>('/meetings', body)).data,
+  update: async (id: string, body: Partial<Pick<Meeting, 'title' | 'starts_at' | 'duration_minutes' | 'location' | 'agenda' | 'status'>>) =>
+    (await api.patch<Meeting>(`/meetings/${id}`, body)).data,
+  remove: async (id: string) => api.delete(`/meetings/${id}`),
+  /** The calendar file needs the login header, so it is fetched here and saved by the browser. */
+  calendar: async (id: string) => (await api.get<Blob>(`/meetings/${id}/calendar.ics`, { responseType: 'blob' })).data,
+  draftNotes: async (id: string, transcript: string) =>
+    (await api.post<MeetingNotesDraft>(`/meetings/${id}/notes/draft`, { transcript })).data,
+  applyNotes: async (id: string, body: ApprovedNotes) => (await api.post<Meeting>(`/meetings/${id}/notes/apply`, body)).data,
 }
 
 // ---------- lead forms ----------
