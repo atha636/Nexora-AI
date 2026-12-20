@@ -10,6 +10,7 @@ import LeadForm from '../components/leads/LeadForm'
 import LeadChat from '../components/leads/LeadChat'
 import LeadNotes from '../components/leads/LeadNotes'
 import LeadScoreCard from '../components/leads/LeadScoreCard'
+import LeadMeetings from '../components/meetings/LeadMeetings'
 import LeadTasks from '../components/tasks/LeadTasks'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
@@ -39,6 +40,14 @@ function describe(e: ActivityEvent): string {
       return `Follow-up done: ${(e.details?.title as string) ?? ''}`
     case 'task.reopened':
       return `Follow-up reopened: ${(e.details?.title as string) ?? ''}`
+    case 'meeting.scheduled':
+      return `Meeting scheduled: ${(e.details?.title as string) ?? ''}`
+    case 'meeting.done':
+      return `Meeting held: ${(e.details?.title as string) ?? ''}`
+    case 'meeting.cancelled':
+      return `Meeting cancelled: ${(e.details?.title as string) ?? ''}`
+    case 'meeting.notes_saved':
+      return `Meeting notes saved${e.details?.tasks ? ` · ${e.details.tasks} follow-up${e.details.tasks === 1 ? '' : 's'} added` : ''}`
     default:
       return e.action
   }
@@ -171,6 +180,7 @@ export default function LeadDetail() {
         </Card>
         <LeadScoreCard leadId={l.id} onAction={(kind) => kind === 'email' && setDrafting(true)} />
         <LeadTasks leadId={l.id} />
+        <LeadMeetings leadId={l.id} />
         <LeadNotes leadId={l.id} />
         <LeadChat leadId={l.id} leadName={l.name} />
         </div>
