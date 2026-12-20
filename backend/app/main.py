@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db.tenancy import ReadOnlySession
-from app.api.v1 import account, agent, custom_fields, ai_quality, lead_import, two_factor, lead_forms, public_forms, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, invites, platform, roles, teams, leads, notifications, observability, sales, tasks, reports, team, views, workflows
+from app.api.v1 import account, agent, custom_fields, ai_quality, lead_import, meetings, two_factor, lead_forms, public_forms, lead_notes, lead_contact, email_templates, goals, scoring, approvals, auth, dashboard, documents, emails, health, insights, invites, platform, roles, teams, leads, notifications, observability, sales, tasks, reports, team, views, workflows
 from app.core.config import get_settings
 from app.core.logging_safety import install_redaction
 from app.core.ratelimit import identity, limiter
@@ -147,6 +147,7 @@ for r in (
     observability.router,
     notifications.router,
     tasks.router,
+    meetings.router,
     reports.router,
     views.router,
     scoring.router,

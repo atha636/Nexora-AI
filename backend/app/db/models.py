@@ -650,6 +650,34 @@ class Task(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+MEETING_STATUSES = ("scheduled", "done", "cancelled")
+
+
+class Meeting(Base):
+    """A call or visit with a lead. The transcript pasted for AI notes is never stored, only the summary a person approved."""
+
+    __tablename__ = "meetings"
+    __table_args__ = (
+        CheckConstraint(_in("status", MEETING_STATUSES), name="ck_meeting_status"),
+        CheckConstraint("duration_minutes BETWEEN 5 AND 480", name="ck_meeting_duration"),
+        Index("ix_meetings_org_start", "organization_id", "starts_at"),
+        Index("ix_meetings_lead", "lead_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    lead_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"))
+    organizer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    title: Mapped[str] = mapped_column(String(200))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    duration_minutes: Mapped[int] = mapped_column(Integer, default=30)
+    location: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    agenda: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="scheduled")
+    summary: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class SavedView(Base):
     """A named set of lead filters ("Hot leads in Delhi"). Personal, or shared with the whole team by a manager."""
 
