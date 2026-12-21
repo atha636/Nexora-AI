@@ -230,6 +230,15 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | GET | `/activity` |
 | GET | `/activity/export.csv` |
 
+### Pinned Charts
+
+| Method | Path |
+|---|---|
+| GET | `/pinned-charts` |
+| POST | `/pinned-charts` |
+| PATCH | `/pinned-charts/{pin_id}` |
+| DELETE | `/pinned-charts/{pin_id}` |
+
 ### Platform
 
 | Method | Path |
@@ -374,4 +383,4 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/workflows/{workflow_id}/execute` |
 | GET | `/workflows/{workflow_id}/executions` |
 
-_188 endpoints._
+_192 endpoints._
