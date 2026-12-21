@@ -162,6 +162,7 @@ def run_query(db: Session, org_id: uuid.UUID, q: AnalyticsQuery, now: date | Non
         notes.append("The previous period had no data, so percentage changes are not available.")
 
     result = {
+        "query": q.model_dump(mode="json", exclude_none=True),  # what was asked, so a chart can be pinned and re-run later
         "metric": metric.key,
         "metric_label": metric.label,
         "unit": metric.unit,
