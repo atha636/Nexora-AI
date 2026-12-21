@@ -442,7 +442,7 @@ export function ResultBlocks({ blocks, messageId }: { blocks: Block[] | null; me
           case 'lead_analytics':
             return <LeadAnalyticsBlock key={i} data={b.data} />
           case 'analytics_result':
-            return <AnalyticsResultView key={i} result={b.data} />
+            return <AnalyticsResultView key={i} result={b.data} pinnable />
           case 'email_drafts':
             return <EmailDraftsBlock key={i} data={b.data} />
           case 'approval_requests':

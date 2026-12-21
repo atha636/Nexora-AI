@@ -2,6 +2,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } 
 import { ChartBox, SERIES } from '../charts/Charts'
 import { formatCurrency, formatCurrencyCompact, formatNumber, monthLabel } from '../../lib/format'
 import type { AnalyticsResult } from '../../lib/types'
+import PinChartButton from './PinChartButton'
 
 const GRID = 'var(--chart-grid)'
 const MUTED = 'var(--chart-muted)'
@@ -50,10 +51,20 @@ function Chart({ result }: { result: AnalyticsResult }) {
 }
 
 /** One analytics answer: headline number, chart, table and caveats. Used on the Analytics page and in chat. */
-export default function AnalyticsResultView({ result }: { result: AnalyticsResult }) {
+export default function AnalyticsResultView({
+  result,
+  pinnable = false,
+  compact = false,
+}: {
+  result: AnalyticsResult
+  /** Show "Pin to dashboard" (only for answers that carry the question that produced them). */
+  pinnable?: boolean
+  /** Dashboard card: headline and chart only, no table or notes. */
+  compact?: boolean
+}) {
   const compare = result.previous_total !== null && result.previous_period !== null
   const delta = compare ? result.total - (result.previous_total ?? 0) : 0
-  const showTable = result.rows.length > 0
+  const showTable = result.rows.length > 0 && !compact
   const filters = Object.entries(result.filters)
   const isMonth = result.group_by === 'month'
 
@@ -76,6 +87,7 @@ export default function AnalyticsResultView({ result }: { result: AnalyticsResul
         <div className="text-right text-xs text-slate-400">
           <p>{result.period.label}</p>
           {filters.length > 0 && <p>{filters.map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>}
+          {pinnable && result.query && <PinChartButton result={result} />}
         </div>
       </div>
 
@@ -117,7 +129,7 @@ export default function AnalyticsResultView({ result }: { result: AnalyticsResul
       )}
       {!showTable && result.group_by && <p className="mt-3 text-sm text-slate-500">No data for this period.</p>}
 
-      {result.notes.length > 0 && (
+      {result.notes.length > 0 && !compact && (
         <ul className="mt-3 space-y-0.5 text-xs text-slate-500">
           {result.notes.map((n) => (
             <li key={n}>• {n}</li>

@@ -79,7 +79,7 @@ export default function AskAnalytics() {
           <>
             {data.answer && <Markdown text={data.answer} messageId={data.run_id} />}
             {data.results.map((r, i) => (
-              <AnalyticsResultView key={i} result={r} />
+              <AnalyticsResultView key={i} result={r} pinnable />
             ))}
             {data.results.length === 0 && data.tools.some((t) => t.status !== 'ok') && (
               <p className="text-xs text-slate-500">The question could not be calculated as asked.</p>
