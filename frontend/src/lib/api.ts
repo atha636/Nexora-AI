@@ -7,6 +7,7 @@ import type {
   MeetingList,
   MeetingNotesDraft,
   NewMeeting,
+  PinnedChart,
   AgentContext,
   AgentMemory,
   TrustReport,
@@ -604,6 +605,15 @@ export const tasksApi = {
   update: async (id: string, body: Partial<Pick<Task, 'title' | 'notes' | 'due_at' | 'assigned_to' | 'status'>>) =>
     (await api.patch<Task>(`/tasks/${id}`, body)).data,
   remove: async (id: string) => api.delete(`/tasks/${id}`),
+}
+
+// ---------- pinned charts ----------
+export const pinnedApi = {
+  list: async () => (await api.get<{ items: PinnedChart[] }>('/pinned-charts')).data.items,
+  pin: async (body: { title: string; query: Record<string, unknown>; shared: boolean }) =>
+    (await api.post<PinnedChart>('/pinned-charts', body)).data,
+  update: async (id: string, body: { title?: string; shared?: boolean }) => (await api.patch<PinnedChart>(`/pinned-charts/${id}`, body)).data,
+  remove: async (id: string) => api.delete(`/pinned-charts/${id}`),
 }
 
 // ---------- meetings ----------

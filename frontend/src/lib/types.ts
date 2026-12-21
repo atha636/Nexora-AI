@@ -370,6 +370,8 @@ export interface AnalyticsResult {
   truncated: boolean
   notes: string[]
   chart: { type: 'bar' | 'line'; x_key: string; y_key: string } | null
+  /** What was asked, so the chart can be pinned and re-run later. Older saved answers don't have it. */
+  query?: Record<string, unknown>
 }
 
 export interface AnalyticsAnswer {
@@ -1202,4 +1204,17 @@ export interface MeetingNotesDraft {
 export interface ApprovedNotes {
   summary: string
   tasks: { title: string; due_at: string | null }[]
+}
+
+// ---------- pinned charts ----------
+export interface PinnedChart {
+  id: string
+  title: string
+  shared: boolean
+  mine: boolean
+  owner_name: string | null
+  query: Record<string, unknown>
+  result: AnalyticsResult | null
+  error: string | null
+  created_at: string
 }
