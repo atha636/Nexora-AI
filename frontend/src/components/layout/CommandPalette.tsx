@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  Activity, ClipboardList, ThumbsUp, BarChart3, FileBarChart, BookOpen, CheckSquare, FileText, GitBranch, LayoutDashboard, LogOut, Mail,
+  Activity, ClipboardList, CopyCheck, ThumbsUp, BarChart3, FileBarChart, BookOpen, CheckSquare, FileText, GitBranch, LayoutDashboard, LogOut, Mail,
   ListChecks, MessageSquare, Target, Moon, Plus, ShieldCheck, Sparkles, Search, Settings, Sun, User, Users, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -27,6 +27,7 @@ const PAGES: { to: string; label: string; icon: LucideIcon; perms?: string[]; ke
   { to: '/tasks', label: 'Tasks', icon: ListChecks, keywords: 'follow up reminders todo overdue' },
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen, keywords: 'documents rag upload' },
   { to: '/goals', label: 'Sales goals', icon: Target, keywords: 'target quota monthly progress' },
+  { to: '/data-quality', label: 'Data quality', icon: CopyCheck, keywords: 'duplicates merge clean missing email phone' },
   { to: '/reports', label: 'Reports', icon: FileBarChart, keywords: 'export csv pdf print download summary' },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, keywords: 'revenue charts sales' },
   { to: '/workflows', label: 'Workflows', icon: GitBranch, keywords: 'automation' },

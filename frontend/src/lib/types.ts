@@ -1218,3 +1218,52 @@ export interface PinnedChart {
   error: string | null
   created_at: string
 }
+
+// ---------- data quality ----------
+export interface QualitySummary {
+  total_leads: number
+  clean_leads: number
+  score_pct: number
+  issue_counts: Record<string, number>
+  issue_labels: Record<string, string>
+  duplicate_groups: number
+  duplicate_leads: number
+  scanned_limit_hit: boolean
+}
+export interface IssueLead {
+  id: string
+  name: string
+  email: string | null
+  phone: string | null
+  issues: string[]
+}
+export interface DupLead {
+  id: string
+  name: string
+  email: string | null
+  phone: string | null
+  company: string | null
+  city: string | null
+  status: string
+  created_at: string
+  completeness: number
+}
+export interface DupGroup {
+  id: string
+  confidence: 'high' | 'medium'
+  reasons: string[]
+  leads: DupLead[]
+  suggested_keep_id: string
+  hidden_members: number
+}
+export interface MergePreview {
+  keep_id: string
+  keep_name: string
+  merging: string[]
+  fills: Record<string, string>
+  fill_sources: Record<string, string>
+  conflicts: { field: string; kept: string; dropped: string; from: string }[]
+  custom_fills: string[]
+  last_contacted_changes: boolean
+  moves: Record<string, number>
+}

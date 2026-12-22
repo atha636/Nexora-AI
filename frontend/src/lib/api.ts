@@ -7,6 +7,10 @@ import type {
   MeetingList,
   MeetingNotesDraft,
   NewMeeting,
+  DupGroup,
+  IssueLead,
+  MergePreview,
+  QualitySummary,
   PinnedChart,
   AgentContext,
   AgentMemory,
@@ -605,6 +609,16 @@ export const tasksApi = {
   update: async (id: string, body: Partial<Pick<Task, 'title' | 'notes' | 'due_at' | 'assigned_to' | 'status'>>) =>
     (await api.patch<Task>(`/tasks/${id}`, body)).data,
   remove: async (id: string) => api.delete(`/tasks/${id}`),
+}
+
+// ---------- data quality ----------
+export const dataQualityApi = {
+  summary: async () => (await api.get<QualitySummary>('/data-quality/summary')).data,
+  issues: async (kind: string) => (await api.get<{ items: IssueLead[]; total: number }>('/data-quality/issues', { params: { kind, limit: 100 } })).data,
+  duplicates: async () => (await api.get<{ items: DupGroup[]; total: number }>('/data-quality/duplicates', { params: { limit: 50 } })).data,
+  preview: async (keep_id: string, merge_ids: string[]) => (await api.post<MergePreview>('/data-quality/merge/preview', { keep_id, merge_ids })).data,
+  merge: async (keep_id: string, merge_ids: string[]) =>
+    (await api.post<{ keep_id: string; merged: number; moved: Record<string, number> }>('/data-quality/merge', { keep_id, merge_ids })).data,
 }
 
 // ---------- pinned charts ----------

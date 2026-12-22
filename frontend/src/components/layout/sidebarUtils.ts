@@ -5,6 +5,7 @@ import {
   CheckSquare,
   ClipboardList,
   FileBarChart,
+  CopyCheck,
   GitBranch,
   LayoutDashboard,
   ListChecks,
@@ -44,6 +45,7 @@ export const SECTIONS: Section[] = [
       { to: '/analytics', label: 'nav.analytics', icon: BarChart3 },
       { to: '/goals', label: 'nav.goals', icon: Target },
       { to: '/reports', label: 'nav.reports', icon: FileBarChart },
+      { to: '/data-quality', label: 'nav.dataQuality', icon: CopyCheck },
     ],
   },
   {

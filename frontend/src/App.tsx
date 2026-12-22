@@ -30,6 +30,7 @@ import Signup from './pages/Signup'
 
 // Chart pages pull in Recharts (large), so they load only when visited.
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const DataQuality = lazy(() => import('./pages/DataQuality'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const AIQuality = lazy(() => import('./pages/AIQuality'))
 const Observability = lazy(() => import('./pages/Observability'))
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="leads/:id" element={<LeadDetail />} />
           <Route path="tasks" element={<Tasks />} />
           <Route path="goals" element={<Goals />} />
+          <Route path="data-quality" element={<DataQuality />} />
           <Route path="roles" element={<Roles />} />
           <Route path="teams" element={<Teams />} />
           <Route path="reports" element={<Reports />} />
