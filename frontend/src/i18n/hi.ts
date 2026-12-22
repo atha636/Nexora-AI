@@ -16,6 +16,7 @@ export const hi: Record<Key, string> = {
   'nav.analytics': 'एनालिटिक्स',
   'nav.reports': 'रिपोर्ट',
   'nav.goals': 'लक्ष्य',
+  'nav.dataQuality': 'डेटा गुणवत्ता',
   'nav.workflows': 'वर्कफ़्लो',
   'nav.emails': 'ईमेल',
   'nav.approvals': 'अनुमोदन',
