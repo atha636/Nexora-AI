@@ -40,6 +40,8 @@ function describe(e: ActivityEvent): string {
       return `Follow-up done: ${(e.details?.title as string) ?? ''}`
     case 'task.reopened':
       return `Follow-up reopened: ${(e.details?.title as string) ?? ''}`
+    case 'lead.merged':
+      return `Merged duplicate${Array.isArray(e.details?.merged_names) && e.details.merged_names.length > 1 ? 's' : ''}: ${(e.details?.merged_names as string[] | undefined)?.join(', ') ?? ''}`
     case 'meeting.scheduled':
       return `Meeting scheduled: ${(e.details?.title as string) ?? ''}`
     case 'meeting.done':

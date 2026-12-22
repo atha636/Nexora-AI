@@ -392,8 +392,8 @@ npm run build
 
 | Suite | Result |
 |---|---|
-| Backend | 776 passed, 4 skipped (SQLite). Postgres runs of the RLS, platform-console and custom-field migrations pass. |
-| Frontend | 378 Vitest tests passed; type-check and production build clean |
+| Backend | 792 passed, 4 skipped (SQLite). Postgres runs of the RLS, platform-console and custom-field migrations pass. |
+| Frontend | 386 Vitest tests passed; type-check and production build clean |
 | Layout audits | Playwright crawl of 19 pages at five viewports (320 to 1440 px, dark and light, English and Hindi), no overflow |
 
 What the backend tests cover: authentication, CRUD, **organization isolation**, RLS on a real Postgres as the restricted role, RAG pipeline and retrieval, OCR, SSRF defences, AI tools, workflows, approvals, analytics, rate limits, CORS preflight for every method, and the public form's bot defences.

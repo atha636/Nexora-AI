@@ -108,6 +108,16 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | GET | `/dashboard/briefing` |
 | POST | `/dashboard/briefing/summary` |
 
+### Data Quality
+
+| Method | Path |
+|---|---|
+| GET | `/data-quality/summary` |
+| GET | `/data-quality/issues` |
+| GET | `/data-quality/duplicates` |
+| POST | `/data-quality/merge/preview` |
+| POST | `/data-quality/merge` |
+
 ### Documents
 
 | Method | Path |
@@ -383,4 +393,4 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/workflows/{workflow_id}/execute` |
 | GET | `/workflows/{workflow_id}/executions` |
 
-_192 endpoints._
+_197 endpoints._
