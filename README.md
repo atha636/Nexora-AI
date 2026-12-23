@@ -408,12 +408,12 @@ The full API list is generated from the app: `python -m scripts.gen_api_docs` re
 
 ---
 
+## 13. Deployment (free tier)
 
+Nexora is **designed** for free hosting but **has not been deployed yet**. Planned setup:
 
 | Part | Service | Notes |
 |---|---|---|
-| Frontend | Vercel | Set `VITE_API_URL` to the backend URL |
-| Backend | Render (free web service) | Sleeps after inactivity; first request can take ~30 to 60 s |
 | Database | Supabase Postgres | Enable `vector` extension, create `nexora_app` role, run Alembic with the admin URL |
 | AI | Groq free tier | Rate-limited; keep the key in environment variables only |
 
