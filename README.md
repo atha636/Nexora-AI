@@ -408,9 +408,7 @@ The full API list is generated from the app: `python -m scripts.gen_api_docs` re
 
 ---
 
-## 13. Deployment (free tier)
 
-Nexora is **designed** for free hosting but **has not been deployed yet**. Planned setup:
 
 | Part | Service | Notes |
 |---|---|---|
