@@ -404,7 +404,7 @@ A written threat model (threats, controls, the test that proves each, and what i
 
 The full API list is generated from the app: `python -m scripts.gen_api_docs` rewrites `docs/api.md`.
 
-
+> **Honest note:** real Groq calls, real SMTP and public-internet fetches were not exercised in the build sandbox. Verify them once with your own keys.
 
 ---
 
