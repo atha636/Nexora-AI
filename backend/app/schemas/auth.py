@@ -90,6 +90,18 @@ class MeResponse(BaseModel):
     organization: OrganizationOut
 
 
+class CompanyOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    role_label: str
+    status: str
+    current: bool
+
+
+class SwitchCompanyRequest(BaseModel):
+    organization_id: uuid.UUID
+
+
 class TeamMemberCreate(_EmailMixin):
     full_name: Name
     password: Password
@@ -148,6 +160,12 @@ class InviteInfo(BaseModel):
     email: str
     role: str
     role_label: str = ""
+    existing_account: bool = False  # this address already has a Nexora account: join with its password instead
+
+
+class InviteJoin(BaseModel):
+    password: str = Field(min_length=1, max_length=72)
+    code: str | None = Field(None, max_length=32)  # two-factor code, when the account has it on
 
 
 class InviteAccept(BaseModel):

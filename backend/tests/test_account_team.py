@@ -14,7 +14,7 @@ def test_owner_changes_and_removes_members(client):
     assert r.status_code == 200 and r.json()["role"] == "manager"
     assert client.patch(f"/api/v1/team/{emp_id}", headers=owner, json={"role": "owner"}).status_code == 422
     assert client.delete(f"/api/v1/team/{emp_id}", headers=owner).status_code == 204
-    assert client.get("/api/v1/auth/me", headers=emp).status_code == 403  # no longer a member
+    assert client.get("/api/v1/auth/me", headers=emp).status_code == 401  # no longer a member: signed out
     assert all(m["id"] != emp_id for m in client.get("/api/v1/team", headers=owner).json())
 
 
