@@ -26,7 +26,9 @@ def verify_password(password: str, password_hash: str | None) -> bool:
         return False
 
 
-def create_access_token(subject: str) -> str:
+def create_access_token(subject: str, organization_id: str | None = None) -> str:
+    """`organization_id` says which company this sign-in is for. It is signed by us, and the server still checks
+    on every request that the person is a member of it, so it is a choice among their own companies and no more."""
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload = {
@@ -34,19 +36,29 @@ def create_access_token(subject: str) -> str:
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
+    if organization_id:
+        payload["org"] = organization_id
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str) -> str | None:
-    """Returns the user id (subject) or None if the token is invalid/expired."""
+def decode_access_claims(token: str) -> tuple[str, str | None] | None:
+    """(user id, company id or None), or None if the token is invalid or expired."""
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
     except jwt.PyJWTError:
         return None
     if payload.get("purpose"):  # a password-reset token is not a login token
         return None
-    sub = payload.get("sub")
-    return sub if isinstance(sub, str) else None
+    sub, org = payload.get("sub"), payload.get("org")
+    if not isinstance(sub, str):
+        return None
+    return sub, org if isinstance(org, str) else None
+
+
+def decode_access_token(token: str) -> str | None:
+    """Returns the user id (subject) or None if the token is invalid/expired."""
+    claims = decode_access_claims(token)
+    return claims[0] if claims else None
 
 
 def _fingerprint(password_hash: str) -> str:

@@ -137,7 +137,7 @@ def test_invite_flow_end_to_end(client):
 
     info = client.get(f"/api/v1/invites/{token}")  # no login needed
     assert info.status_code == 200
-    assert info.json() == {"organization_name": "Acme", "email": "new@acme.com", "role": "manager", "role_label": "Manager"}
+    assert info.json() == {"organization_name": "Acme", "email": "new@acme.com", "role": "manager", "role_label": "Manager", "existing_account": False}
 
     acc = client.post(
         f"/api/v1/invites/{token}/accept", json={"full_name": "Nina New", "password": "supersecret1"}
@@ -178,10 +178,10 @@ def test_owner_role_can_never_be_invited(client):
     assert client.post(INV, headers=owner, json={"email": "o@acme.com", "role": "superuser"}).status_code == 422
 
 
-def test_existing_account_cannot_be_invited(client):
+def test_members_cannot_be_invited_but_accounts_elsewhere_can(client):
     owner = signup(client)
     signup(client, "other@x.com", "Other")
-    assert create(client, owner, "other@x.com").status_code == 409
+    assert create(client, owner, "other@x.com").status_code == 201  # they join with their own password
     assert create(client, owner, "owner@acme.com").status_code == 409
 
 
