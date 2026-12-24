@@ -12,10 +12,10 @@ from pydantic import BaseModel
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context, log_activity
+from app.api.deps import AuthContext, get_auth_context, log_activity, issue_token
 from app.core.config import get_settings
 from app.core.ratelimit import limiter, rate_limit, too_many
-from app.core.security import create_access_token, decode_mfa_token, verify_password
+from app.core.security import decode_mfa_token, verify_password
 from app.db.models import ActivityLog, BackupCode, OrganizationMember, Profile, utcnow
 from app.db.session import get_db
 from app.db.tenancy import bind_tenant
@@ -117,7 +117,7 @@ def login_with_code(body: MfaLoginRequest, db: Session = Depends(get_db)) -> Tok
     if kind == "backup":
         _audit(db, user, "auth.backup_code_used", {"left": _left(db, user)})
     db.commit()
-    return TokenResponse(access_token=create_access_token(str(user.id)))
+    return TokenResponse(access_token=issue_token(db, user.id))
 
 
 # ---------------------------------------------------------------- managing it

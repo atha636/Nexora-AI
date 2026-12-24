@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token, decode_support_token
+from app.core.security import create_access_token, decode_access_claims, decode_access_token, decode_support_token
 from app.core.permissions import ROLE_LABELS, builtin, clean
 from app.db.models import (
     ActivityLog,
@@ -152,17 +152,39 @@ def _support_context(request: Request, db: Session, admin_id: str, session_id: s
     )
 
 
+def default_membership(db: Session, user_id: uuid.UUID) -> OrganizationMember | None:
+    """Where someone lands when they sign in: their longest-standing company that is not suspended."""
+    rows = db.execute(
+        select(OrganizationMember, Organization.status)
+        .join(Organization, Organization.id == OrganizationMember.organization_id)
+        .where(OrganizationMember.profile_id == user_id)
+        .order_by(OrganizationMember.created_at, OrganizationMember.id)
+    ).all()
+    for membership, state in rows:
+        if state != "suspended":
+            return membership
+    return rows[0][0] if rows else None
+
+
+def issue_token(db: Session, user_id: uuid.UUID) -> str:
+    """A login token for a fresh sign-in. It names the company, so that losing access to it signs the person
+    out instead of quietly moving them into another company in the middle of their work."""
+    m = default_membership(db, user_id)
+    return create_access_token(str(user_id), str(m.organization_id) if m else None)
+
+
 def _resolve_context(request: Request, creds: HTTPAuthorizationCredentials | None, db: Session, allow_suspended: bool) -> AuthContext:
     if creds is None:
         raise _unauthorized()
     support = decode_support_token(creds.credentials)
     if support is not None:
         return _support_context(request, db, *support)
-    sub = decode_access_token(creds.credentials)
-    if sub is None:
+    claims = decode_access_claims(creds.credentials)
+    if claims is None:
         raise _unauthorized()
     try:
-        user_id = uuid.UUID(sub)
+        user_id = uuid.UUID(claims[0])
+        chosen = uuid.UUID(claims[1]) if claims[1] else None
     except ValueError:
         raise _unauthorized()
 
@@ -170,13 +192,17 @@ def _resolve_context(request: Request, creds: HTTPAuthorizationCredentials | Non
     if user is None:
         raise _unauthorized()
 
-    membership = db.scalar(
-        select(OrganizationMember)
-        .where(OrganizationMember.profile_id == user.id)
-        .order_by(OrganizationMember.created_at)
-    )
-    if membership is None:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "No organization membership")
+    if chosen is None:  # a token from before company switching
+        membership = default_membership(db, user.id)
+        if membership is None:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "No organization membership")
+    else:
+        # The membership row is what grants access; the token only says which one was picked.
+        membership = db.scalar(
+            select(OrganizationMember).where(OrganizationMember.profile_id == user.id, OrganizationMember.organization_id == chosen)
+        )
+        if membership is None:
+            raise _unauthorized()
     bind_tenant(db, membership.organization_id)
     if not allow_suspended:
         org = db.get(Organization, membership.organization_id)

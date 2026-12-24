@@ -55,7 +55,7 @@ def add_member(
 ) -> TeamMemberOut:
     """Admins and owners add teammates with a temporary password (email invites come later)."""
     if db.scalar(select(Profile).where(Profile.email == body.email)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
+        raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists. Send them an invitation link instead.")
     base, custom = _resolve_assignment(db, ctx, body.role, body.custom_role_id)
     ensure_room(db, ctx.organization_id, "members")  # the company's plan limit
     user = Profile(
@@ -154,6 +154,16 @@ def reset_two_factor(
     with their password and set it up again. Same rules as changing a role: not yourself, not the owner,
     and only the owner may do it to an admin."""
     _target(db, ctx, profile_id)
+    # Two-factor protects the whole account, so one company may not switch it off for a person others share.
+    if db.scalar(
+        select(OrganizationMember.id).where(
+            OrganizationMember.profile_id == profile_id, OrganizationMember.organization_id != ctx.organization_id
+        )
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This person also belongs to another company, so only they can change their two-factor. Ask them to use a backup code.",
+        )
     user = db.get(Profile, profile_id)
     user.totp_enabled = False
     user.totp_secret_enc = None
