@@ -7,6 +7,7 @@ import SupportBanner from '../platform/SupportBanner'
 import { LanguageSwitcher } from '../ui/LanguageSwitcher'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import CommandPalette from './CommandPalette'
+import CompanySwitcher from './CompanySwitcher'
 import NotificationBell from './NotificationBell'
 import ProductTour from './ProductTour'
 import Sidebar from './Sidebar'
@@ -132,6 +133,7 @@ export default function AppLayout() {
               >
                 <Search className="h-5 w-5" aria-hidden />
               </button>
+              <CompanySwitcher />
               <LanguageSwitcher />
               <ThemeToggle />
               <NotificationBell />

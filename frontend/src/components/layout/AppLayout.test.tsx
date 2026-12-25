@@ -25,6 +25,7 @@ vi.mock('../../lib/auth', () => ({
   }),
 }))
 vi.mock('./ProductTour', () => ({ default: () => null }))
+vi.mock('./CompanySwitcher', () => ({ default: () => null }))
 vi.mock('./CommandPalette', () => ({ default: () => null }))
 vi.mock('./NotificationBell', () => ({ default: () => null }))
 vi.mock('../ui/LanguageSwitcher', () => ({ LanguageSwitcher: () => null }))

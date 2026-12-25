@@ -13,6 +13,7 @@ const s = vi.hoisted(() => ({
   can: true,
 }))
 
+vi.mock('../layout/CompanySwitcher', () => ({ default: () => null }))
 vi.mock('../../lib/api', () => ({
   supportStore: { clear: () => s.calls.push('cleared'), get: () => null, set: () => {} },
   platformApi: { endView: async (id: string) => { s.calls.push(['end', id]) } },
