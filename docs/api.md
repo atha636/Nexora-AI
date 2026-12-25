@@ -87,6 +87,8 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/auth/login` |
 | POST | `/auth/logout` |
 | GET | `/auth/me` |
+| GET | `/auth/companies` |
+| POST | `/auth/switch` |
 | POST | `/auth/forgot-password` |
 | POST | `/auth/reset-password` |
 
@@ -165,6 +167,7 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 |---|---|
 | GET | `/invites/{token}` |
 | POST | `/invites/{token}/accept` |
+| POST | `/invites/{token}/join` |
 
 ### Lead Forms
 
@@ -393,4 +396,4 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/workflows/{workflow_id}/execute` |
 | GET | `/workflows/{workflow_id}/executions` |
 
-_197 endpoints._
+_200 endpoints._

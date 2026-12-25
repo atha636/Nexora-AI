@@ -43,6 +43,7 @@ This page lists what could go wrong, what stops it, where that control lives, an
 | 15 | The audit trail is altered or leaked | Migration 0024: row-level security on the audit tables, **no update or delete policy**, and the app role cannot update, delete or truncate audit rows. A company sees only support sessions aimed at itself. A support session can log only its own requests. | `alembic/versions/0024_audit_hardening.py`, `scripts/app_role.sql` | Checked against real Postgres (see below); the SQLite test suite cannot exercise Postgres policies |
 | 16 | Clickjacking, script injection in the web app | The deployment config sets a strict Content-Security-Policy (no eval, no foreign scripts, scripts only from the app plus one hashed inline script), forbids framing everywhere except the public form page (which is meant to be embedded), and sends the other standard headers. | `frontend/vercel.json` | `deployConfig.test.ts`; loaded in a real browser with zero violations |
 | 17 | Free-tier quota exhaustion | Limits on every AI endpoint, plus per-plan limits on members, leads and documents. | `app/core/ratelimit.py`, `app/services/plans.py` | `test_hardening.py`, `test_platform.py` |
+| 18 | Someone in two companies lets one reach the other | The token names one company and the server checks membership on every request. Joining with an existing account needs that account's password and two-factor code, not just the link. One company cannot reset two-factor for a person shared with another. Other browser tabs reload after a switch. | `app/api/deps.py`, `app/api/v1/invites.py`, `app/api/v1/team.py`, `lib/auth.tsx` | `test_company_switch.py` |
 
 ## How the Postgres-only controls were verified
 
@@ -50,6 +51,8 @@ SQLite runs the automated suite, and it has no row-level security. So the databa
 
 ## Not covered, on purpose or not yet
 
+- **Email ownership is not verified.** An admin can create an account for an address they do not own. If that account is later invited elsewhere, the real owner should reset the password first.
+- **Changing or resetting a password does not end sign-ins already open**; tokens stay valid until they expire (8 hours).
 - **Real email delivery, real model output and the hosted environment are untested** (no live Groq or mail provider in development). Model behaviour can differ from the scripted tests.
 - **In-memory rate limiting** is per server process. With more than one instance, move the counters to Redis. Behind a proxy, set `TRUST_PROXY_HEADERS` correctly or all visitors look like one address.
 - **The frontend policy allows `connect-src https:`** because the API address is not known until deployment. After deploying, replace it with the exact API origin.
