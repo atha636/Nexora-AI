@@ -19,14 +19,17 @@ from sqlalchemy.orm import Session
 from app.api.deps import AuthContext, log_activity, require_permission
 from app.core.config import get_settings
 from app.core.ratelimit import rate_limit
-from app.core.security import create_access_token, hash_password
+from app.core.security import create_access_token, hash_password, verify_password
 from app.core.permissions import ROLE_LABELS, clean
 from app.db.models import ActivityLog, Invitation, Organization, OrganizationMember, Profile, Role
+from app.api.v1.two_factor import _throttle, check_second_factor
 from app.services import roles as rules
 from app.services.plans import ensure_room
 from app.db.session import get_db
 from app.db.tenancy import bind_invite_hash, bind_tenant
 from app.schemas.auth import (
+    InviteJoin,
+    LoginResponse,
     InviteAccept,
     InviteCreate,
     InviteCreated,
@@ -91,8 +94,13 @@ def create_invite(
     body: InviteCreate, ctx: AuthContext = Depends(require_permission("team.manage")), db: Session = Depends(get_db)
 ) -> InviteCreated:
     base, custom = rules.resolve_assignment(db, ctx, body.role, body.custom_role_id)
-    if db.scalar(select(Profile).where(Profile.email == body.email)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
+    # Someone with an account elsewhere can be invited; they prove it is theirs with their password when joining.
+    if db.scalar(
+        select(OrganizationMember.id)
+        .join(Profile, Profile.id == OrganizationMember.profile_id)
+        .where(OrganizationMember.organization_id == ctx.organization_id, Profile.email == body.email)
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This person is already in your company")
 
     now = datetime.now(timezone.utc)
     # One live invitation per address: sending a new one cancels the old link.
@@ -172,7 +180,10 @@ def view_invite(token: str, db: Session = Depends(get_db)) -> InviteInfo:
     bind_tenant(db, inv.organization_id)
     _refuse_if_suspended(db, inv.organization_id)
     org = db.get(Organization, inv.organization_id)
-    return InviteInfo(organization_name=org.name, email=inv.email, role=inv.role, role_label=_label(db, inv))
+    return InviteInfo(
+        organization_name=org.name, email=inv.email, role=inv.role, role_label=_label(db, inv),
+        existing_account=db.scalar(select(Profile.id).where(Profile.email == inv.email)) is not None,
+    )
 
 
 @public_router.post(
@@ -209,4 +220,43 @@ def accept_invite(token: str, body: InviteAccept, db: Session = Depends(get_db))
     except IntegrityError:  # two people used the link at the same instant
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists. Sign in instead.")
-    return TokenResponse(access_token=create_access_token(str(user.id)))
+    return TokenResponse(access_token=create_access_token(str(user.id), str(inv.organization_id)))
+
+
+@public_router.post("/{token}/join", response_model=LoginResponse, dependencies=[Depends(rate_limit("invite_join", 10))])
+def join_with_existing_account(token: str, body: InviteJoin, db: Session = Depends(get_db)) -> LoginResponse:
+    """Adds an existing account to the inviting company. Holding the link is not enough: it takes the account's
+    own password (and two-factor code), exactly like signing in, so whoever sent the link cannot use it."""
+    inv = _usable(db, token)
+    bind_tenant(db, inv.organization_id)
+    _refuse_if_suspended(db, inv.organization_id)
+    ensure_room(db, inv.organization_id, "members", adding=0)
+    user = db.scalar(select(Profile).where(Profile.email == inv.email))
+    if user is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "There is no account for this email yet. Create one instead.")
+    # 400, not 401: the browser treats 401 as "your session ended".
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Incorrect password")
+    if user.totp_enabled:
+        if not body.code:
+            return LoginResponse(mfa_required=True)
+        _throttle(user.id)
+        if check_second_factor(db, user, body.code) is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "That code is not right. Try the current one.")
+    if db.scalar(select(OrganizationMember.id).where(OrganizationMember.organization_id == inv.organization_id, OrganizationMember.profile_id == user.id)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You are already in this company. Sign in instead.")
+    role_id = inv.custom_role_id if inv.custom_role_id and db.get(Role, inv.custom_role_id) else None
+    db.add(OrganizationMember(organization_id=inv.organization_id, profile_id=user.id, role=inv.role, custom_role_id=role_id))
+    inv.accepted_at = datetime.now(timezone.utc)
+    db.add(
+        ActivityLog(
+            organization_id=inv.organization_id, actor_id=user.id, entity_type="invitation", entity_id=inv.id,
+            action="invite.accepted", details={"role": inv.role},
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "You are already in this company. Sign in instead.")
+    return LoginResponse(access_token=create_access_token(str(user.id), str(inv.organization_id)))

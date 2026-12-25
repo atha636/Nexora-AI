@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import AuthContext, get_auth_context, get_auth_context_allow_suspended, log_activity
+from app.api.deps import SUSPENDED_MESSAGE, AuthContext, get_auth_context, get_auth_context_allow_suspended, issue_token, log_activity
 from app.core.config import get_settings
+from app.core.permissions import ROLE_LABELS
 from app.db.tenancy import bind_tenant
 from app.core.ratelimit import rate_limit
 from app.core.security import (
@@ -29,7 +30,9 @@ from app.schemas.auth import (
     ResetPasswordRequest,
     LoginRequest,
     LoginResponse,
+    CompanyOut,
     MeResponse,
+    SwitchCompanyRequest,
     OrganizationOut,
     SignupRequest,
     TokenResponse,
@@ -64,7 +67,7 @@ def signup(body: SignupRequest, db: Session = Depends(get_db)) -> TokenResponse:
         )
     )
     db.commit()
-    return TokenResponse(access_token=create_access_token(str(user.id)))
+    return TokenResponse(access_token=create_access_token(str(user.id), str(org.id)))
 
 
 @router.post("/login", response_model=LoginResponse, dependencies=[Depends(rate_limit("login", 10))])
@@ -75,7 +78,7 @@ def login(body: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
     if user.totp_enabled:  # right password, but a second step is needed before any access is given
         return LoginResponse(mfa_required=True, mfa_token=create_mfa_token(str(user.id)))
-    return LoginResponse(access_token=create_access_token(str(user.id)))
+    return LoginResponse(access_token=issue_token(db, user.id))
 
 
 @router.post("/logout")
@@ -90,6 +93,47 @@ def logout(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(g
 def me(ctx: AuthContext = Depends(get_auth_context_allow_suspended), db: Session = Depends(get_db)) -> MeResponse:
     org = db.get(Organization, ctx.organization_id)
     return me_response(ctx, org)
+
+
+@router.get("/companies", response_model=list[CompanyOut])
+def my_companies(ctx: AuthContext = Depends(get_auth_context_allow_suspended), db: Session = Depends(get_db)) -> list[CompanyOut]:
+    """Every company the signed-in person belongs to. Only names and their own role: nothing from inside them."""
+    if ctx.support_session is not None:
+        return []  # an operator looking into one company has no business hopping between their own
+    rows = db.execute(
+        select(OrganizationMember, Organization)
+        .join(Organization, Organization.id == OrganizationMember.organization_id)
+        .where(OrganizationMember.profile_id == ctx.user.id)
+        .order_by(Organization.name, Organization.id)
+    ).all()
+    return [
+        CompanyOut(
+            id=org.id, name=org.name, status=org.status, current=org.id == ctx.organization_id,
+            role_label="Custom role" if m.custom_role_id else ROLE_LABELS.get(m.role, m.role.title()),
+        )
+        for m, org in rows
+    ]
+
+
+@router.post("/switch", response_model=TokenResponse, dependencies=[Depends(rate_limit("switch_company", 30))])
+def switch_company(
+    body: SwitchCompanyRequest, ctx: AuthContext = Depends(get_auth_context_allow_suspended), db: Session = Depends(get_db)
+) -> TokenResponse:
+    """A new token for another of the caller's own companies. Allowed from a suspended company, so nobody is stuck."""
+    membership = db.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.profile_id == ctx.user.id, OrganizationMember.organization_id == body.organization_id
+        )
+    )
+    if membership is None:  # a company you are not in looks exactly like one that doesn't exist
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Company not found")
+    org = db.get(Organization, membership.organization_id)
+    if org.status == "suspended":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, SUSPENDED_MESSAGE)
+    bind_tenant(db, org.id)
+    db.add(ActivityLog(organization_id=org.id, actor_id=ctx.user.id, entity_type="auth", entity_id=ctx.user.id, action="auth.company_switched"))
+    db.commit()
+    return TokenResponse(access_token=create_access_token(str(ctx.user.id), str(org.id)))
 
 
 GENERIC_RESET_MESSAGE = "If an account exists for that email, a password reset link has been sent."
