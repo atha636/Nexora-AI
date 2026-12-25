@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { UNAUTHORIZED_EVENT, authApi, invitesApi, tokenStore, type SignupInput } from './api'
+import { TOKEN_KEY, UNAUTHORIZED_EVENT, authApi, invitesApi, tokenStore, type SignupInput } from './api'
+import { reloadApp, sessionKey } from './session'
 import { ROLE_RANK, type Role, type User } from './types'
 
 interface AuthState {
@@ -44,6 +45,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener(UNAUTHORIZED_EVENT, clearSession)
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, clearSession)
   }, [clearSession])
+
+  // Another tab switched company (or account). This tab still shows the old one, and its next save would go to
+  // the new one, so start again with what the token now says.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === TOKEN_KEY && e.oldValue && e.newValue && sessionKey(e.oldValue) !== sessionKey(e.newValue)) reloadApp()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   const value = useMemo<AuthState>(
     () => ({

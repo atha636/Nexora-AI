@@ -7,6 +7,7 @@ import type {
   MeetingList,
   MeetingNotesDraft,
   NewMeeting,
+  Company,
   DupGroup,
   IssueLead,
   MergePreview,
@@ -103,7 +104,7 @@ import type {
   ViewSession,
 } from './types'
 
-const TOKEN_KEY = 'nexora_token'
+export const TOKEN_KEY = 'nexora_token'
 
 export const tokenStore = {
   get: () => {
@@ -244,6 +245,9 @@ export interface SignupInput {
 }
 
 export const authApi = {
+  companies: async () => (await api.get<Company[]>('/auth/companies')).data,
+  switchCompany: async (organization_id: string) =>
+    (await api.post<{ access_token: string }>('/auth/switch', { organization_id })).data,
   signup: async (body: SignupInput) => (await api.post<{ access_token: string }>('/auth/signup', body)).data,
   /** Either a finished login, or (two-factor on) a request for the code with a short-lived `mfa_token`. */
   login: async (email: string, password: string) =>
@@ -323,6 +327,9 @@ export const rulesApi = {
 
 // Public: used by someone who has an invite link and no account yet.
 export const invitesApi = {
+  /** For an address that already has an account. Asks for a two-factor code when the account uses one. */
+  join: async (token: string, body: { password: string; code?: string }) =>
+    (await api.post<LoginResult>(`/invites/${encodeURIComponent(token)}/join`, body)).data,
   info: async (token: string) => (await api.get<InviteInfo>(`/invites/${encodeURIComponent(token)}`)).data,
   accept: async (token: string, body: { full_name: string; password: string }) =>
     (await api.post<{ access_token: string }>(`/invites/${encodeURIComponent(token)}/accept`, body)).data,

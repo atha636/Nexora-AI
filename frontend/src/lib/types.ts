@@ -68,6 +68,16 @@ export interface InviteInfo {
   email: string
   role: Role
   role_label: string
+  /** This address already has an account: join with its password instead of creating one. */
+  existing_account?: boolean
+}
+
+export interface Company {
+  id: string
+  name: string
+  role_label: string
+  status: string
+  current: boolean
 }
 
 export interface TeamMember {
