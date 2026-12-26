@@ -105,7 +105,7 @@ def main() -> None:
                 status=status,
                 priority=rnd.choices(["low", "medium", "high"], [3, 4, 3])[0],
                 assigned_to=rnd.choice(people).id,
-                last_contacted_at=None if status == "new" else created + timedelta(days=rnd.randint(1, 20)),
+                last_contacted_at=None if status == "new" else min(now, created + timedelta(days=rnd.randint(1, 20))),
                 created_at=created,
                 updated_at=created,
             )

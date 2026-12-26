@@ -16,6 +16,20 @@ CURRENT_ORG = "nullif(current_setting('app.current_org', true), '')::uuid"
 TENANT_TABLES = ("teams", "team_members", "assignment_rules")
 
 
+def _add_link(table: str, column: str, target: str) -> None:
+    """A nullable UUID column pointing at `target.id`. Alembic can't add a foreign key to an existing SQLite
+    table, but SQLite itself accepts one written as part of the new column."""
+    if op.get_bind().dialect.name == "sqlite":
+        op.execute(f"ALTER TABLE {table} ADD COLUMN {column} CHAR(32) REFERENCES {target}(id) ON DELETE SET NULL")
+    else:
+        op.add_column(table, sa.Column(column, sa.Uuid(), sa.ForeignKey(f"{target}.id", ondelete="SET NULL"), nullable=True))
+
+
+def _drop_column(table: str, column: str) -> None:
+    with op.batch_alter_table(table) as batch:  # SQLite has to rebuild the table to drop a linked column
+        batch.drop_column(column)
+
+
 def upgrade() -> None:
     op.create_table(
         "teams",
@@ -57,7 +71,7 @@ def upgrade() -> None:
     )
     op.create_index("ix_assignment_rules_org_pos", "assignment_rules", ["organization_id", "position"])
 
-    op.add_column("leads", sa.Column("team_id", sa.Uuid(), sa.ForeignKey("teams.id", ondelete="SET NULL"), nullable=True))
+    _add_link("leads", "team_id", "teams")
     op.create_index("ix_leads_team_id", "leads", ["team_id"])
     op.add_column("roles", sa.Column("lead_scope", sa.String(10), nullable=False, server_default="all"))
     op.add_column("organizations", sa.Column("employee_lead_scope", sa.String(10), nullable=False, server_default="all"))
@@ -76,7 +90,7 @@ def downgrade() -> None:
     op.drop_column("organizations", "employee_lead_scope")
     op.drop_column("roles", "lead_scope")
     op.drop_index("ix_leads_team_id", table_name="leads")
-    op.drop_column("leads", "team_id")
+    _drop_column("leads", "team_id")
     op.drop_index("ix_assignment_rules_org_pos", table_name="assignment_rules")
     op.drop_table("assignment_rules")
     op.drop_index("ix_team_members_org_profile", table_name="team_members")

@@ -15,6 +15,20 @@ depends_on = None
 CURRENT_ORG = "nullif(current_setting('app.current_org', true), '')::uuid"
 
 
+def _add_link(table: str, column: str, target: str) -> None:
+    """A nullable UUID column pointing at `target.id`. Alembic can't add a foreign key to an existing SQLite
+    table, but SQLite itself accepts one written as part of the new column."""
+    if op.get_bind().dialect.name == "sqlite":
+        op.execute(f"ALTER TABLE {table} ADD COLUMN {column} CHAR(32) REFERENCES {target}(id) ON DELETE SET NULL")
+    else:
+        op.add_column(table, sa.Column(column, sa.Uuid(), sa.ForeignKey(f"{target}.id", ondelete="SET NULL"), nullable=True))
+
+
+def _drop_column(table: str, column: str) -> None:
+    with op.batch_alter_table(table) as batch:  # SQLite has to rebuild the table to drop a linked column
+        batch.drop_column(column)
+
+
 def upgrade() -> None:
     op.create_table(
         "roles",
@@ -29,15 +43,9 @@ def upgrade() -> None:
         sa.UniqueConstraint("organization_id", "name", name="uq_role_org_name"),
     )
     op.create_index("ix_roles_org", "roles", ["organization_id"])
-    op.add_column(
-        "organization_members",
-        sa.Column("custom_role_id", sa.Uuid(), sa.ForeignKey("roles.id", ondelete="SET NULL"), nullable=True),
-    )
+    _add_link("organization_members", "custom_role_id", "roles")
     op.create_index("ix_organization_members_custom_role_id", "organization_members", ["custom_role_id"])
-    op.add_column(
-        "invitations",
-        sa.Column("custom_role_id", sa.Uuid(), sa.ForeignKey("roles.id", ondelete="SET NULL"), nullable=True),
-    )
+    _add_link("invitations", "custom_role_id", "roles")
     if op.get_bind().dialect.name == "postgresql":
         op.execute("ALTER TABLE roles ENABLE ROW LEVEL SECURITY")
         op.execute("ALTER TABLE roles FORCE ROW LEVEL SECURITY")
@@ -48,8 +56,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_column("invitations", "custom_role_id")
+    _drop_column("invitations", "custom_role_id")
     op.drop_index("ix_organization_members_custom_role_id", table_name="organization_members")
-    op.drop_column("organization_members", "custom_role_id")
+    _drop_column("organization_members", "custom_role_id")
     op.drop_index("ix_roles_org", table_name="roles")
     op.drop_table("roles")

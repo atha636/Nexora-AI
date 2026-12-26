@@ -94,6 +94,7 @@ class SaleCreate(BaseModel):
     sold_at: datetime | None = None
     lead_id: uuid.UUID | None = None
     salesperson_id: uuid.UUID | None = None
+    mark_won: bool = False  # also move the lead to "won", in the same transaction
 
 
 class SaleOut(BaseModel):

@@ -16,6 +16,20 @@ CURRENT_ORG = "nullif(current_setting('app.current_org', true), '')::uuid"
 PUBLIC_SLUG = "nullif(current_setting('app.public_slug', true), '')"
 
 
+def _add_link(table: str, column: str, target: str) -> None:
+    """A nullable UUID column pointing at `target.id`. Alembic can't add a foreign key to an existing SQLite
+    table, but SQLite itself accepts one written as part of the new column."""
+    if op.get_bind().dialect.name == "sqlite":
+        op.execute(f"ALTER TABLE {table} ADD COLUMN {column} CHAR(32) REFERENCES {target}(id) ON DELETE SET NULL")
+    else:
+        op.add_column(table, sa.Column(column, sa.Uuid(), sa.ForeignKey(f"{target}.id", ondelete="SET NULL"), nullable=True))
+
+
+def _drop_column(table: str, column: str) -> None:
+    with op.batch_alter_table(table) as batch:  # SQLite has to rebuild the table to drop a linked column
+        batch.drop_column(column)
+
+
 def upgrade() -> None:
     op.create_table(
         "lead_forms",
@@ -38,7 +52,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.create_index("ix_lead_forms_org", "lead_forms", ["organization_id"])
-    op.add_column("leads", sa.Column("form_id", sa.Uuid(), sa.ForeignKey("lead_forms.id", ondelete="SET NULL"), nullable=True))
+    _add_link("leads", "form_id", "lead_forms")
     op.create_index("ix_leads_form_id", "leads", ["form_id"])
     if op.get_bind().dialect.name == "postgresql":
         op.execute("ALTER TABLE lead_forms ENABLE ROW LEVEL SECURITY")
@@ -53,6 +67,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_leads_form_id", table_name="leads")
-    op.drop_column("leads", "form_id")
+    _drop_column("leads", "form_id")
     op.drop_index("ix_lead_forms_org", table_name="lead_forms")
     op.drop_table("lead_forms")
