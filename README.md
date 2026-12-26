@@ -480,8 +480,7 @@ See `LICENSE` for the license terms.
 
 ---
 
-<div align="center">
+
 
 Built as a hands-on project in applied AI engineering: multi-tenant design, retrieval-augmented generation, tool-using agents, human-in-the-loop approvals, and security-first engineering.
 
-</div>
