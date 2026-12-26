@@ -458,21 +458,8 @@ Planned next:
 
 ---
 
-## 16. Screenshots
 
-```markdown
-![Dashboard](docs/screenshots/dashboard.png)
-![AI assistant](docs/screenshots/assistant.png)
-![CRM](docs/screenshots/leads.png)
-![Knowledge base](docs/screenshots/knowledge.png)
-![Approvals](docs/screenshots/approvals.png)
-![AI quality](docs/screenshots/ai-quality.png)
-![Public form](docs/screenshots/public-form.png)
-```
-
----
-
-## 17. Contributing and license
+## 16. Contributing and license
 
 Issues and pull requests are welcome. Please run the backend and frontend test suites before opening a PR, and never commit API keys, database credentials or private datasets.
 
