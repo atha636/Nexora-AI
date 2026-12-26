@@ -297,6 +297,7 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 |---|---|
 | GET | `/sales` |
 | POST | `/sales` |
+| DELETE | `/sales/{sale_id}` |
 
 ### Scoring
 
@@ -396,4 +397,4 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/workflows/{workflow_id}/execute` |
 | GET | `/workflows/{workflow_id}/executions` |
 
-_200 endpoints._
+_201 endpoints._

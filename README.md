@@ -151,6 +151,8 @@ flowchart LR
 3. Tool results go back to the model, which writes the answer. Sensitive actions (such as sending an email) create an **approval request** instead of executing.
 4. Every step is stored as an agent run with tool executions, so it can be replayed in the trace view.
 
+The full design is in [docs/architecture.md](docs/architecture.md).
+
 ---
 
 ## 4. How the AI agent works
@@ -267,13 +269,13 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-copy .env.example .env        # then edit .env (see Configuration)
+copy ..\.env.example .env     # then edit .env (see Configuration)
 alembic upgrade head          # create tables
 python -m scripts.seed_demo   # optional: demo organization and data
 uvicorn app.main:app --reload --port 8000
 ```
 
-macOS / Linux: use `python3 -m venv .venv`, `source .venv/bin/activate`, and `cp .env.example .env`.
+macOS / Linux: use `python3 -m venv .venv`, `source .venv/bin/activate`, and `cp ../.env.example .env`.
 
 API docs: <http://localhost:8000/docs>
 
@@ -282,7 +284,8 @@ API docs: <http://localhost:8000/docs>
 ```powershell
 cd frontend
 npm install
-copy .env.example .env        # VITE_API_URL=http://localhost:8000/api/v1
+# Optional: the default API address is http://localhost:8000/api/v1.
+# To change it, create frontend\.env with a VITE_API_URL line.
 npm run dev
 ```
 
@@ -303,7 +306,7 @@ The data is generated with a fixed random seed, so everyone gets the same demo. 
 
 ## 9. Configuration
 
-Backend settings live in `backend/.env` (template: `backend/.env.example`). Never commit `.env`.
+Backend settings live in `backend/.env` (template: the backend section of `.env.example` in the repository root). Never commit `.env`.
 
 | Variable | Purpose |
 |---|---|
@@ -392,8 +395,8 @@ npm run build
 
 | Suite | Result |
 |---|---|
-| Backend | 805 passed, 4 skipped (SQLite). Postgres runs of the RLS, platform-console and custom-field migrations pass. |
-| Frontend | 397 Vitest tests passed; type-check and production build clean |
+| Backend | 814 passed, 4 skipped (SQLite). Postgres runs of the RLS, platform-console and custom-field migrations pass. |
+| Frontend | 402 Vitest tests passed; type-check and production build clean |
 | Layout audits | Playwright crawl of 19 pages at five viewports (320 to 1440 px, dark and light, English and Hindi), no overflow |
 
 What the backend tests cover: authentication, CRUD, **organization isolation**, RLS on a real Postgres as the restricted role, RAG pipeline and retrieval, OCR, SSRF defences, AI tools, workflows, approvals, analytics, rate limits, CORS preflight for every method, and the public form's bot defences.
@@ -458,8 +461,20 @@ Planned next:
 
 ---
 
+## 16. Screenshots
 
-## 16. Contributing and license
+All taken from the demo data (`python -m scripts.seed_demo`); every name in them is invented.
+
+| | |
+|---|---|
+| **Dashboard**<br>![Dashboard](docs/screenshots/dashboard.png) | **Analytics**<br>![Analytics](docs/screenshots/analytics.png) |
+| **CRM**<br>![CRM](docs/screenshots/leads.png) | **Lead with sales**<br>![Lead with recorded sales](docs/screenshots/lead-sales.png) |
+| **Knowledge base**<br>![Knowledge base](docs/screenshots/knowledge.png) | **Approvals**<br>![Approvals](docs/screenshots/approvals.png) |
+| **Public lead form**<br>![Public lead form](docs/screenshots/public-form.png) | |
+
+---
+
+## 17. Contributing and license
 
 Issues and pull requests are welcome. Please run the backend and frontend test suites before opening a PR, and never commit API keys, database credentials or private datasets.
 
@@ -467,7 +482,8 @@ See `LICENSE` for the license terms.
 
 ---
 
-
+<div align="center">
 
 Built as a hands-on project in applied AI engineering: multi-tenant design, retrieval-augmented generation, tool-using agents, human-in-the-loop approvals, and security-first engineering.
 
+</div>
