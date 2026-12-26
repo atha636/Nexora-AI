@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Skeleton } from '../ui/Card'
 import { useToast } from '../ui/Toast'
 import { PriorityBadge } from './Badges'
+import RecordSaleModal from '../sales/RecordSaleModal'
 import { errorMessage, leadsApi } from '../../lib/api'
 import { formatDate, titleCase } from '../../lib/format'
 import { LEAD_STATUSES, type Lead, type LeadList, type LeadQuery, type LeadStatus } from '../../lib/types'
@@ -26,6 +27,7 @@ export default function LeadBoard({ query, onEdit }: { query: LeadQuery; onEdit:
   const qc = useQueryClient()
   const [dragId, setDragId] = useState<string | null>(null)
   const [overCol, setOverCol] = useState<LeadStatus | null>(null)
+  const [wonLead, setWonLead] = useState<Lead | null>(null)
 
   const boardQuery: LeadQuery = { ...query, status: '', sort: 'created_at', order: 'desc', page: 1, page_size: BOARD_LIMIT }
   const key = ['leads', 'board', { ...boardQuery }]
@@ -39,6 +41,11 @@ export default function LeadBoard({ query, onEdit }: { query: LeadQuery; onEdit:
       const previous = qc.getQueryData<LeadList>(key)
       qc.setQueryData<LeadList>(key, (old) => old && { ...old, items: old.items.map((l) => (l.id === id ? { ...l, status } : l)) })
       return { previous }
+    },
+    // Only after the server agreed: ask for the amount, so the deal shows up in revenue.
+    onSuccess: (_saved, { id, status }, ctx) => {
+      const before = ctx?.previous?.items.find((l) => l.id === id)
+      if (status === 'won' && before && before.status !== 'won') setWonLead({ ...before, status })
     },
     onError: (e, _v, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous)
@@ -184,6 +191,7 @@ export default function LeadBoard({ query, onEdit }: { query: LeadQuery; onEdit:
           )
         })}
       </div>
+      <RecordSaleModal lead={wonLead} justWon onClose={() => setWonLead(null)} />
     </div>
   )
 }

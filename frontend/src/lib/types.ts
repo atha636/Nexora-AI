@@ -1277,3 +1277,19 @@ export interface MergePreview {
   last_contacted_changes: boolean
   moves: Record<string, number>
 }
+
+export interface Sale {
+  id: string
+  amount: number
+  sold_at: string
+  lead_id: string | null
+  salesperson_id: string | null
+}
+
+export interface SaleInput {
+  amount: number
+  sold_at?: string
+  lead_id?: string
+  salesperson_id?: string
+  mark_won?: boolean
+}

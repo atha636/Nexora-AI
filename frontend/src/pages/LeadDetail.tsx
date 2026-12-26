@@ -11,6 +11,8 @@ import LeadChat from '../components/leads/LeadChat'
 import LeadNotes from '../components/leads/LeadNotes'
 import LeadScoreCard from '../components/leads/LeadScoreCard'
 import LeadMeetings from '../components/meetings/LeadMeetings'
+import LeadSales from '../components/sales/LeadSales'
+import RecordSaleModal from '../components/sales/RecordSaleModal'
 import LeadTasks from '../components/tasks/LeadTasks'
 import { Button } from '../components/ui/Button'
 import { Card, Skeleton } from '../components/ui/Card'
@@ -64,6 +66,7 @@ export default function LeadDetail() {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [drafting, setDrafting] = useState(false)
+  const [justWon, setJustWon] = useState(false)
 
   const lead = useQuery({ queryKey: ['lead', id], queryFn: () => leadsApi.get(id), retry: false })
   const activity = useQuery({ queryKey: ['lead', id, 'activity'], queryFn: () => leadsApi.activity(id), enabled: lead.isSuccess })
@@ -73,9 +76,11 @@ export default function LeadDetail() {
 
   const save = useMutation({
     mutationFn: (input: LeadInput) => leadsApi.update(id, input),
-    onSuccess: () => {
+    onSuccess: (saved) => {
       toast.success('Lead updated')
       setEditing(false)
+      // The deal has just been won: ask for the amount, so it shows up in revenue.
+      if (saved?.status === 'won' && lead.data?.status !== 'won') setJustWon(true)
       queryClient.invalidateQueries({ queryKey: ['lead', id] })
       queryClient.invalidateQueries({ queryKey: ['leads'] })
     },
@@ -181,6 +186,7 @@ export default function LeadDetail() {
           </dl>
         </Card>
         <LeadScoreCard leadId={l.id} onAction={(kind) => kind === 'email' && setDrafting(true)} />
+        <LeadSales lead={l} />
         <LeadTasks leadId={l.id} />
         <LeadMeetings leadId={l.id} />
         <LeadNotes leadId={l.id} />
@@ -225,6 +231,7 @@ export default function LeadDetail() {
           onCancel={() => setEditing(false)}
         />
       </Modal>
+      <RecordSaleModal lead={justWon ? l : null} justWon onClose={() => setJustWon(false)} />
       <GenerateEmailModal
         open={drafting}
         leadId={l.id}

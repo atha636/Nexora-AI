@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PriorityBadge, StatusBadge } from '../components/leads/Badges'
 import LeadBoard from '../components/leads/LeadBoard'
+import RecordSaleModal from '../components/sales/RecordSaleModal'
 import ImportLeads from '../components/leads/ImportLeads'
 import { useCustomFields } from '../lib/customFields'
 import LeadForm from '../components/leads/LeadForm'
@@ -60,6 +61,7 @@ export default function Leads() {
   })
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [editing, setEditing] = useState<Lead | 'new' | null>(null)
+  const [wonLead, setWonLead] = useState<Lead | null>(null)
   const [deleting, setDeleting] = useState<Lead | null>(null)
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [view, setView] = useState<'table' | 'board'>(() => {
@@ -113,8 +115,10 @@ export default function Leads() {
   const save = useMutation({
     mutationFn: (input: LeadInput) =>
       editing && editing !== 'new' ? leadsApi.update(editing.id, input) : leadsApi.create(input),
-    onSuccess: () => {
+    onSuccess: (saved) => {
       toast.success(editing === 'new' ? 'Lead created' : 'Lead updated')
+      const wasWon = editing !== 'new' && editing?.status === 'won'
+      if (saved?.status === 'won' && !wasWon) setWonLead(saved)
       setEditing(null)
       refresh()
     },
@@ -519,6 +523,7 @@ export default function Leads() {
         onConfirm={() => bulkRemove.mutate()}
         onCancel={() => setBulkDeleting(false)}
       />
+      <RecordSaleModal lead={wonLead} justWon onClose={() => setWonLead(null)} />
     </div>
   )
 }

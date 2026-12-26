@@ -1,5 +1,5 @@
 import { Menu, PanelLeftClose, PanelLeftOpen, LogOut, Search } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useT } from '../../i18n'
 import { useAuth } from '../../lib/auth'
@@ -158,7 +158,10 @@ export default function AppLayout() {
           </header>
           <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 print:overflow-visible print:p-0">
             <div key={location.pathname} className="nx-page">
-              <Outlet />
+              {/* Pages load on demand; only the page area waits, the menu and top bar stay put. */}
+              <Suspense fallback={<p className="text-sm text-slate-500">Loading…</p>}>
+                <Outlet />
+              </Suspense>
             </div>
           </main>
         </div>

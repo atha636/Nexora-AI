@@ -3,38 +3,38 @@ import { Route, Routes } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import ComingSoon from './pages/ComingSoon'
-import LeadDetail from './pages/LeadDetail'
-import Approvals from './pages/Approvals'
-import Emails from './pages/Emails'
-import Knowledge from './pages/Knowledge'
-import Workflows from './pages/Workflows'
-import Leads from './pages/Leads'
-import ForgotPassword from './pages/ForgotPassword'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
-import ResetPassword from './pages/ResetPassword'
-import Settings from './pages/Settings'
-import Goals from './pages/Goals'
-import Roles from './pages/Roles'
-import Teams from './pages/Teams'
-import Platform from './pages/Platform'
-import PlatformAudit from './pages/PlatformAudit'
-import PlatformCompany from './pages/PlatformCompany'
-import PlatformGuard from './components/platform/PlatformGuard'
-import LeadForms from './pages/LeadForms'
-import AcceptInvite from './pages/AcceptInvite'
-import PublicForm from './pages/PublicForm'
-import Reports from './pages/Reports'
-import Tasks from './pages/Tasks'
 import Signup from './pages/Signup'
+import PlatformGuard from './components/platform/PlatformGuard'
 
-// Chart pages pull in Recharts (large), so they load only when visited.
+// Only the first screens a visitor can land on ship in the main file; every other page loads when it is opened.
+const LeadDetail = lazy(() => import('./pages/LeadDetail'))
+const Approvals = lazy(() => import('./pages/Approvals'))
+const Emails = lazy(() => import('./pages/Emails'))
+const Knowledge = lazy(() => import('./pages/Knowledge'))
+const Workflows = lazy(() => import('./pages/Workflows'))
+const Leads = lazy(() => import('./pages/Leads'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Goals = lazy(() => import('./pages/Goals'))
+const Roles = lazy(() => import('./pages/Roles'))
+const Teams = lazy(() => import('./pages/Teams'))
+const Platform = lazy(() => import('./pages/Platform'))
+const PlatformAudit = lazy(() => import('./pages/PlatformAudit'))
+const PlatformCompany = lazy(() => import('./pages/PlatformCompany'))
+const LeadForms = lazy(() => import('./pages/LeadForms'))
+const AcceptInvite = lazy(() => import('./pages/AcceptInvite'))
+const PublicForm = lazy(() => import('./pages/PublicForm'))
+const Reports = lazy(() => import('./pages/Reports'))
+const Tasks = lazy(() => import('./pages/Tasks'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const DataQuality = lazy(() => import('./pages/DataQuality'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const AIQuality = lazy(() => import('./pages/AIQuality'))
 const Observability = lazy(() => import('./pages/Observability'))
-const Assistant = lazy(() => import('./pages/Assistant')) // pulls in the markdown renderer and charts
+const Assistant = lazy(() => import('./pages/Assistant'))
 
 export default function App() {
   return (

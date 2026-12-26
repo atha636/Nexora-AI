@@ -102,6 +102,8 @@ import type {
   PlatformOverview,
   SupportAccessEntry,
   ViewSession,
+  Sale,
+  SaleInput,
 } from './types'
 
 export const TOKEN_KEY = 'nexora_token'
@@ -404,6 +406,12 @@ export const templatesApi = {
 
 export const contactApi = {
   log: async (leadId: string, channel: 'call' | 'whatsapp' | 'email') => api.post(`/leads/${leadId}/contact`, { channel }),
+}
+
+export const salesApi = {
+  forLead: async (leadId: string) => (await api.get<Sale[]>('/sales', { params: { lead_id: leadId } })).data,
+  create: async (body: SaleInput) => (await api.post<Sale>('/sales', body)).data,
+  remove: async (id: string) => api.delete(`/sales/${id}`),
 }
 
 export const goalsApi = {
