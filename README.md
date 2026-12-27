@@ -1,5 +1,7 @@
 <div align="center">
 
+[![CI](https://github.com/atha636/Nexora-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/atha636/Nexora-AI/actions/workflows/ci.yml)
+
 # Nexora AI
 
 ### Your Intelligent AI Agent for Business Operations
@@ -395,7 +397,7 @@ npm run build
 
 | Suite | Result |
 |---|---|
-| Backend | 814 passed, 4 skipped (SQLite). Postgres runs of the RLS, platform-console and custom-field migrations pass. |
+| Backend | 814 passed, 4 skipped on SQLite; all 818 pass on Postgres 16 with pgvector, including row-level security |
 | Frontend | 402 Vitest tests passed; type-check and production build clean |
 | Layout audits | Playwright crawl of 19 pages at five viewports (320 to 1440 px, dark and light, English and Hindi), no overflow |
 
