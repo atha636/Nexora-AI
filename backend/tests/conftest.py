@@ -3,7 +3,7 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import close_all_sessions, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import models  # noqa: F401  (registers tables on Base)
@@ -60,6 +60,9 @@ def client():
         c.session_factory = TestingSession  # lets tests inspect the database directly
         yield c
     app.dependency_overrides.clear()
+    # Some tests open a session to look at the database. On Postgres an open one keeps a lock, and
+    # dropping the tables would wait for it for ever.
+    close_all_sessions()
     Base.metadata.drop_all(engine)
     engine.dispose()
 
