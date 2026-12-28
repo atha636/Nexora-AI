@@ -20,6 +20,7 @@ def main() -> int:
     parser.add_argument("--out", default="eval_report.json")
     parser.add_argument("--per-minute", type=float, default=8, help="most model calls per minute (0: no pacing)")
     parser.add_argument("--markdown", help="also write a results page, e.g. ../docs/evaluation.md")
+    parser.add_argument("--case", help="rerun one tool-selection case (e.g. ts06) and show the reply; saves nothing")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -27,6 +28,17 @@ def main() -> int:
         print("GROQ_API_KEY is not set (see backend/.env). The evaluation needs the real model.")
         return 2
     llm, embedder = PacedLLM(get_llm(), args.per_minute), get_embedder()
+    if args.case:
+        with Environment(llm, embedder) as env:
+            cases = SUITES["tools"](env, only=args.case)["cases"]
+        if not cases:
+            print(f"No tool-selection case called {args.case}.")
+            return 2
+        c = cases[0]
+        print(f"\n{c['id']}: {'PASS' if c['passed'] else 'FAIL'}  tools: {c['called'] or 'none'}\n{c['detail']}")
+        if c.get("reply"):
+            print(f"\nModel replied:\n{c['reply']}")
+        return 0
     names = list(SUITES) if args.suite == "all" else [args.suite]
     report = {"model": getattr(llm, "model", "?"), "embedding_provider": settings.embedding_provider, "suites": []}
     with Environment(llm, embedder) as env:

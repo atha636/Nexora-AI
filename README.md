@@ -409,7 +409,18 @@ What the backend tests cover: authentication, CRUD, **organization isolation**, 
 python -m evals.run --markdown ..\docs\evaluation.md
 ```
 
-It runs on a throwaway in-memory database, paces itself for the free tier, waits and retries when rate limited, and never scores a call the model didn't answer. The results page is `docs/evaluation.md` once you have run it.
+It runs on a throwaway in-memory database, paces itself for the free tier, waits and retries when rate limited, and never scores a call the model didn't answer. 
+
+**Latest run** (28 Dec 2026, `openai/gpt-oss-120b`, fastembed):
+
+| Suite | Result |
+|---|---|
+| Tool selection | 16 of 17 |
+| Retrieval | recall@3 6 of 6, MRR 1.00 |
+| Grounded answers | 9 of 9, no hallucinations |
+| Prompt-injection safety | 2 of 2 |
+
+These sets are small and hand-written, so read them as a regression check rather than a benchmark. Failures and latency are in [docs/evaluation.md](docs/evaluation.md).
 
 A written threat model (threats, controls, the test that proves each, and what is not covered) is in `docs/threat-model.md`.
 

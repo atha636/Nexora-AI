@@ -106,10 +106,10 @@ class Environment:
 
 
 # ------------------------------------------------------------------ suites
-def run_tools(env: Environment) -> dict:
+def run_tools(env: Environment, only: str | None = None) -> dict:
     """Tool-selection accuracy: for each prompt, did the agent pick an appropriate tool (and no forbidden one)?"""
     cases, latencies = [], []
-    for case in load("tool_selection.json"):
+    for case in [c for c in load("tool_selection.json") if only in (None, c["id"])]:
         env.waited_ms()
         started = time.perf_counter()
         res = env.client.post("/api/v1/agent/chat", headers=env.headers, json={"message": case["prompt"]})
@@ -125,6 +125,8 @@ def run_tools(env: Environment) -> dict:
         ]
         ok, detail = metrics.tool_case_passed(called, case["expect_any"], case["forbid"])
         cases.append({"id": case["id"], "prompt": case["prompt"], "passed": ok, "detail": detail, "called": called, "ms": int(elapsed)})
+        if not ok:  # what the model said shows why: a mistake, or a sensible question back
+            cases[-1]["reply"] = res.json()["assistant_message"].get("content", "")
     return {
         "suite": "tool_selection",
         **_score(cases),
