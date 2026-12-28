@@ -27,6 +27,14 @@ class LLMNotConfigured(LLMError):
     pass
 
 
+class LLMRateLimited(LLMError):
+    """The provider asked us to slow down. `retry_after` is its suggested wait in seconds, if it gave one."""
+
+    def __init__(self, message: str, retry_after: float | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
 @dataclass
 class LLMResult:
     text: str
@@ -98,7 +106,10 @@ class GroqClient:
     def _check_status(self, res: httpx.Response) -> None:
         """Turns an HTTP error from the provider into a safe, readable LLMError."""
         if res.status_code == 429:
-            raise LLMError("The AI service is busy (free-tier rate limit). Wait a minute and try again.")
+            raise LLMRateLimited(
+                "The AI service is busy (free-tier rate limit). Wait a minute and try again.",
+                _seconds(res.headers.get("retry-after")),
+            )
         if res.status_code in (401, 403):
             # Log the status only. Never log the key, the prompt or the response body.
             log.error("LLM rejected our credentials (HTTP %s)", res.status_code)
@@ -236,6 +247,13 @@ class GroqClient:
             prompt_tokens=usage.get("prompt_tokens"),
             completion_tokens=usage.get("completion_tokens"),
         )
+
+
+def _seconds(value: str | None) -> float | None:
+    try:
+        return max(float(value), 0.0) if value else None
+    except ValueError:
+        return None
 
 
 def _provider_error(res: httpx.Response) -> str:
