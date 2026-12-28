@@ -397,13 +397,19 @@ npm run build
 
 | Suite | Result |
 |---|---|
-| Backend | 814 passed, 4 skipped on SQLite; all 818 pass on Postgres 16 with pgvector, including row-level security |
+| Backend | 820 passed, 4 skipped on SQLite; 818 passed on Postgres 16 with pgvector, including row-level security (before the 6 newest tests) |
 | Frontend | 402 Vitest tests passed; type-check and production build clean |
 | Layout audits | Playwright crawl of 19 pages at five viewports (320 to 1440 px, dark and light, English and Hindi), no overflow |
 
 What the backend tests cover: authentication, CRUD, **organization isolation**, RLS on a real Postgres as the restricted role, RAG pipeline and retrieval, OCR, SSRF defences, AI tools, workflows, approvals, analytics, rate limits, CORS preflight for every method, and the public form's bot defences.
 
-**AI evaluation** (`backend/evals/`): datasets for retrieval quality and tool-selection accuracy, plus a runner with metrics. Run it with your own Groq key to measure the real model; offline runs use deterministic stand-ins and only check the plumbing.
+**AI evaluation** (`backend/evals/`): tool selection, retrieval, grounded answers and prompt-injection safety, run against the real model with your own Groq key. From `backend` (with the virtual environment active):
+
+```powershell
+python -m evals.run --markdown ..\docs\evaluation.md
+```
+
+It runs on a throwaway in-memory database, paces itself for the free tier, waits and retries when rate limited, and never scores a call the model didn't answer. The results page is `docs/evaluation.md` once you have run it.
 
 A written threat model (threats, controls, the test that proves each, and what is not covered) is in `docs/threat-model.md`.
 
