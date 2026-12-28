@@ -33,3 +33,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Raw AI evaluation output (docs/evaluation.md is the committed summary)
+eval_report.json
