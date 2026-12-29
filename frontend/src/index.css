@@ -1,84 +1,86 @@
 @import "tailwindcss";
 
+/* Midnight Iris: deep navy surfaces, violet to electric blue for actions, green kept only for "success". */
 @theme {
-  /* Carbon + Emerald: near-black surfaces, one emerald accent, hairline borders */
-  --color-navy-950: #0b0c0b;
-  --color-navy-900: #0f110f;
-  --color-navy-800: #131613;
-  --color-navy-700: #1b1f1b;
-  --color-navy-600: #262b26;
-  --color-line: #232723;
-  --color-brand: #2fcb8b;
-  --color-electric: #5fe0aa;
-  /* neutral greys instead of Tailwind's blue-tinted slate */
-  --color-slate-100: #eef1ee;
-  --color-slate-200: #dcdfdc;
-  --color-slate-300: #bfc3bf;
-  --color-slate-400: #8d928d;
-  --color-slate-500: #6b706b;
-  --color-slate-600: #4a4e4a;
-  --font-sans: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --color-navy-950: #070a14;
+  --color-navy-900: #0d111f;
+  --color-navy-800: #131829;
+  --color-navy-700: #1a2036;
+  --color-navy-600: #2a3250;
+  --color-line: #222a44;
+  --color-brand: #a78bfa;      /* accent text, icons, rings and tints */
+  --color-electric: #7db4ff;   /* links, hover and focus */
+  --color-primary: #6d45e8;    /* filled controls; always paired with on-primary */
+  --color-on-primary: #ffffff;
+  --color-slate-100: #edf0fa;
+  --color-slate-200: #dce0ee;
+  --color-slate-300: #c2c8dc;
+  --color-slate-400: #9aa3bf;
+  --color-slate-500: #7d86a6;
+  --color-slate-600: #4c5578;
+  --font-sans: "Plus Jakarta Sans Variable", "Noto Sans Devanagari", "Nirmala UI", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 
 /* theme-independent values that are not Tailwind tokens */
 :root {
-  --text: #eceeec;
-  --chart-grid: #232723;
-  --chart-muted: #858b85;
-  --chart-label: #d4d8d4;
-  --chart-tip: #0f110f;
-  --chart-dot-ring: #0b0c0b;
-  --series-2: #e8c07a;
-  --series-3: #9aa39a;
+  --text: #edf0fa;
+  --chart-grid: #222a44;
+  --chart-muted: #8b94b3;
+  --chart-label: #dce0ee;
+  --chart-tip: #131829;
+  --chart-dot-ring: #070a14;
+  --series-2: #38bdf8;
+  --series-3: #f0b45b;
+  --glow-violet: rgb(124 77 255 / 0.22);
+  --glow-blue: rgb(56 130 246 / 0.18);
+  --grid-line: rgb(160 170 220 / 0.07);
+  --shadow-card: 0 24px 60px -30px rgb(0 0 0 / 0.75);
 }
 
 /* ---------- light theme: the same tokens, remapped ---------- */
 :root[data-theme='light'] {
   color-scheme: light;
-  --text: #121512;
-  --color-white: #0d100d; /* "text-white" means "primary text", so it flips to near-black */
-  --color-navy-950: #f4f6f4;
+  --text: #141833;
+  --color-white: #0f1330; /* "text-white" means "primary text", so it flips to near-black */
+  --color-navy-950: #f6f7fd;
   --color-navy-900: #ffffff;
-  --color-navy-800: #f0f3f0;
-  --color-navy-700: #e6eae6;
-  --color-navy-600: #d3d9d3;
-  --color-line: #dce1dc;
-  --color-brand: #0e9f65;
-  --color-electric: #0b8a57;
-  --color-slate-100: #151915;
-  --color-slate-200: #232823;
-  --color-slate-300: #323832;
-  --color-slate-400: #566056;
-  --color-slate-500: #707970;
-  --color-slate-600: #9aa29a;
+  --color-navy-800: #f1f2fb;
+  --color-navy-700: #e9ebf7;
+  --color-navy-600: #d4d8ec;
+  --color-line: #e0e3f1;
+  --color-brand: #6433d9;
+  --color-electric: #1d55d6;
+  --color-slate-100: #141833;
+  --color-slate-200: #222748;
+  --color-slate-300: #333a5e;
+  --color-slate-400: #4d5578;
+  --color-slate-500: #616988;
+  --color-slate-600: #959bb8;
   /* status colours need darker shades on a white page */
   --color-red-200: #991b1b;
   --color-red-300: #b91c1c;
   --color-red-400: #dc2626;
   --color-amber-200: #92400e;
-  --color-amber-300: #b45309;
+  --color-amber-300: #a44c08;
   --color-amber-400: #b45309;
-  --color-emerald-300: #047857;
-  --color-emerald-400: #059669;
+  --color-emerald-300: #046c4e;
+  --color-emerald-400: #047857;
   --color-sky-300: #0369a1;
-  --chart-grid: #dce1dc;
-  --chart-muted: #707970;
-  --chart-label: #323832;
+  --chart-grid: #e0e3f1;
+  --chart-muted: #616988;
+  --chart-label: #333a5e;
   --chart-tip: #ffffff;
   --chart-dot-ring: #ffffff;
-  --series-2: #c58a1a;
-  --series-3: #6d766d;
-}
-:root[data-theme='light'] ::selection {
-  background: rgba(14, 159, 101, 0.25);
+  --series-2: #0284c7;
+  --series-3: #b45309;
+  --glow-violet: rgb(124 77 255 / 0.13);
+  --glow-blue: rgb(56 130 246 / 0.11);
+  --grid-line: rgb(40 50 110 / 0.07);
+  --shadow-card: 0 24px 60px -32px rgb(40 40 110 / 0.3);
 }
 :root[data-theme='light'] * {
-  scrollbar-color: #cfd5cf transparent;
-}
-:root[data-theme='light'] input[type='checkbox'],
-:root[data-theme='light'] input[type='radio'] {
-  accent-color: #0e9f65;
+  scrollbar-color: #ccd0e4 transparent;
 }
 
 html,
@@ -102,17 +104,17 @@ body {
 }
 
 ::selection {
-  background: rgba(47, 203, 139, 0.3);
+  background: color-mix(in srgb, var(--color-brand) 30%, transparent);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #262b26 transparent;
+  scrollbar-color: #2a3250 transparent;
 }
 
 input[type="checkbox"],
 input[type="radio"] {
-  accent-color: #2fcb8b;
+  accent-color: var(--color-primary);
 }
 
 html {
@@ -120,6 +122,55 @@ html {
 }
 :root[data-theme='light'] {
   color-scheme: light;
+}
+
+/* ---------- brand surfaces ---------- */
+/* Filled brand controls: a violet to blue gradient. Both ends keep white text above 4.5:1. */
+.bg-primary {
+  background-image: linear-gradient(135deg, #7442e6, #3560dc);
+}
+.bg-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+/* One soft glow from the top of the workspace, so large screens do not look flat. */
+.nx-app-bg {
+  background-image:
+    radial-gradient(900px 420px at 85% -10%, color-mix(in srgb, var(--glow-violet) 55%, transparent), transparent 70%),
+    radial-gradient(700px 380px at 10% -12%, color-mix(in srgb, var(--glow-blue) 45%, transparent), transparent 70%);
+}
+.nx-aurora {
+  background-image:
+    radial-gradient(60% 55% at 20% 10%, var(--glow-violet), transparent 70%),
+    radial-gradient(55% 50% at 85% 20%, var(--glow-blue), transparent 70%);
+}
+.nx-gradient-text {
+  background-image: linear-gradient(100deg, #b79bff, #79a8ff 60%, #5fd0ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:root[data-theme='light'] .nx-gradient-text {
+  background-image: linear-gradient(100deg, #6a2fd6, #2a55d8 65%, #0a6fa8);
+}
+.nx-glass {
+  background: color-mix(in srgb, var(--color-navy-900) 72%, transparent);
+  backdrop-filter: blur(14px);
+}
+.nx-frame {
+  box-shadow: var(--shadow-card);
+}
+/* theme-specific product screenshots: the hidden one is never downloaded (lazy images) */
+.nx-only-light,
+:root[data-theme='light'] .nx-only-dark {
+  display: none;
+}
+:root[data-theme='light'] .nx-only-light {
+  display: block;
+}
+@media (forced-colors: active) {
+  .nx-gradient-text {
+    color: CanvasText;
+  }
 }
 
 /* ---------- landing page motion ---------- */
@@ -156,20 +207,6 @@ html {
     transform: scale(1.35);
   }
 }
-@keyframes nx-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
-@keyframes nx-marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
 @keyframes nx-blink {
   50% {
     opacity: 0;
@@ -185,14 +222,6 @@ html {
     transform: none;
   }
 }
-@keyframes nx-sweep {
-  from {
-    transform: translateX(-120%);
-  }
-  to {
-    transform: translateX(220%);
-  }
-}
 
 .nx-edge {
   stroke-dasharray: 4 8;
@@ -202,12 +231,6 @@ html {
   transform-box: fill-box;
   transform-origin: center;
   animation: nx-node 4s ease-in-out infinite;
-}
-.nx-float {
-  animation: nx-float 7s ease-in-out infinite;
-}
-.nx-marquee {
-  animation: nx-marquee 38s linear infinite;
 }
 .nx-caret {
   animation: nx-blink 1s steps(1) infinite;
@@ -228,13 +251,13 @@ html {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(47, 203, 139, 0.12), transparent 60%);
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--color-brand) 14%, transparent), transparent 60%);
   opacity: 0;
   transition: opacity 0.3s;
   pointer-events: none;
 }
 .nx-card:hover {
-  border-color: rgba(47, 203, 139, 0.45);
+  border-color: color-mix(in srgb, var(--color-brand) 50%, transparent);
 }
 .nx-card:hover::before {
   opacity: 1;
@@ -242,8 +265,8 @@ html {
 
 .nx-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
 }
@@ -259,8 +282,6 @@ html {
   }
   .nx-edge,
   .nx-node,
-  .nx-float,
-  .nx-marquee,
   .nx-caret,
   .nx-pop {
     animation: none;

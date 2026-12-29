@@ -7,6 +7,8 @@ import OfflineBanner from './components/pwa/OfflineBanner'
 import UpdateBanner from './components/pwa/UpdateBanner'
 import { LocaleProvider } from './i18n'
 import { ToastProvider } from './components/ui/Toast'
+import '@fontsource-variable/plus-jakarta-sans/wght.css'
+import '@fontsource-variable/jetbrains-mono/wght.css'
 import './index.css'
 import { AuthProvider } from './lib/auth'
 
