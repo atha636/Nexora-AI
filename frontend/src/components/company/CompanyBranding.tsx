@@ -8,7 +8,7 @@ import { TextField } from '../ui/Field'
 import { useToast } from '../ui/Toast'
 import CompanyLogo from './CompanyLogo'
 
-const PRESETS = ['#2fcb8b', '#3b82f6', '#7c3aed', '#ec4899', '#f59e0b', '#ef4444', '#14b8a6', '#64748b']
+const PRESETS = ['#7c5cf0', '#3b82f6', '#7c3aed', '#ec4899', '#f59e0b', '#ef4444', '#14b8a6', '#2fcb8b']
 const MAX_BYTES = 1024 * 1024
 const HEX = /^#[0-9a-fA-F]{6}$/
 
@@ -113,7 +113,7 @@ export default function CompanyBranding() {
               aria-label="Brand colour as hex code"
               value={color}
               maxLength={7}
-              placeholder="#2fcb8b"
+              placeholder="#7c5cf0"
               onChange={(e) => setColor(e.target.value.trim())}
               className="w-28 rounded-lg border border-line bg-navy-950 px-2 py-1.5 text-sm"
             />

@@ -37,15 +37,16 @@ export default function AuthShell({ title, subtitle, children }: { title: string
           </ul>
         </div>
 
-        <p className="text-xs text-slate-600">Your Intelligent AI Agent for Business Operations</p>
+        <p className="text-xs text-slate-500">Your Intelligent AI Agent for Business Operations</p>
       </div>
 
       <aside className="relative hidden overflow-hidden border-l border-line bg-navy-900/60 lg:block" aria-label="About Nexora AI">
-        <NetworkBackground className="pointer-events-none absolute inset-0 h-full w-full opacity-60" />
+        <div className="nx-aurora pointer-events-none absolute inset-0" aria-hidden />
+        <NetworkBackground className="pointer-events-none absolute inset-0 h-full w-full opacity-40" />
         <div className="relative flex h-full flex-col justify-center gap-10 px-12 py-12 xl:px-16">
           <div>
             <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight text-white">
-              Run your operations in plain English. <span className="text-brand">Approve what matters.</span>
+              Run your operations in plain English. <span className="nx-gradient-text">Approve what matters.</span>
             </h2>
             <ul className="mt-8 grid max-w-xl gap-x-8 gap-y-5 sm:grid-cols-2">
               {POINTS.map((p) => (

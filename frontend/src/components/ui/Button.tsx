@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react'
 
 const variants = {
-  primary: 'bg-brand text-black font-semibold hover:bg-electric',
+  primary: 'bg-primary text-on-primary font-semibold',
   ghost: 'text-slate-300 hover:bg-navy-700',
   danger: 'bg-red-600 text-white hover:bg-red-500',
   outline: 'border border-line text-slate-200 hover:bg-navy-700',
