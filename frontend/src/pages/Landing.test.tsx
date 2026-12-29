@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -28,6 +28,19 @@ describe('Landing page', () => {
   it('explains the product sections', () => {
     auth.user = null
     setup()
-    for (const id of ['features', 'how', 'security']) expect(document.getElementById(id)).not.toBeNull()
+    for (const id of ['product', 'features', 'how', 'security']) expect(document.getElementById(id)).not.toBeNull()
+  })
+
+  it('switches product screens by click and arrow keys', () => {
+    auth.user = null
+    setup()
+    const tab = (name: string) => screen.getByRole('tab', { name })
+    expect(tab('Dashboard')).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(tab('CRM'))
+    expect(screen.getAllByAltText(/The CRM screen/).map((i) => i.getAttribute('src'))).toEqual(['/landing/leads-dark.webp', '/landing/leads-light.webp'])
+    fireEvent.keyDown(tab('CRM'), { key: 'ArrowRight' })
+    expect(tab('Approvals')).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(tab('Approvals'), { key: 'ArrowRight' })
+    expect(tab('Dashboard')).toHaveFocus()
   })
 })

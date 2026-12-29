@@ -1,27 +1,44 @@
 import {
-  Activity, ArrowRight, BookOpen, ChartColumn, Check, GitBranch, Lock, Mail, MessageSquare, ShieldCheck, Users,
+  Activity, ArrowRight, BookOpen, ChartColumn, Check, ChevronDown, GitBranch, Lock, MessageSquare, ShieldCheck, Users,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AgentDemo from '../components/landing/AgentDemo'
-import { CountUp, GlowCard, Reveal } from '../components/landing/Motion'
+import { GlowCard, Reveal } from '../components/landing/Motion'
 import NetworkBackground from '../components/landing/NetworkBackground'
+import ProductShowcase from '../components/landing/ProductShowcase'
 import { Logo } from '../components/ui/Logo'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
 import { useAuth } from '../lib/auth'
 
 const FEATURES = [
-  { icon: MessageSquare, title: 'An assistant that uses your tools', text: 'Ask in plain English. The agent picks from ten built-in tools, checks its own inputs, and shows every step it took.' },
-  { icon: Users, title: 'A real CRM', text: 'Leads, filters, bulk actions and a timeline per lead. The agent and your team work on the same records.' },
+  { icon: MessageSquare, wide: true, title: 'An assistant that uses your tools', text: 'Ask in plain English. The agent picks from ten built-in tools, checks its own inputs, and shows every step it took.', chips: ['search_leads', 'search_documents', 'query_analytics', 'draft_email', 'request_approval'] },
+  { icon: Users, title: 'A real CRM', text: 'Leads, scoring, bulk actions and a timeline per lead. The agent and your team work on the same records.' },
   { icon: BookOpen, title: 'Answers from your documents', text: 'Upload PDF, DOCX or TXT. Answers cite the file and page, and say so plainly when the documents do not contain the answer.' },
-  { icon: ChartColumn, title: 'Analytics you can question', text: 'Ask "which city earns the most?" and get a chart and a plain-language explanation. Queries are read-only and scoped to your company.' },
+  { icon: ChartColumn, title: 'Analytics you can question', text: 'Ask "which city earns the most?" and get a chart and a plain explanation. Queries are read-only and scoped to your company.' },
   { icon: GitBranch, title: 'Workflows with a pause button', text: 'Trigger, conditions, actions. Runs stop at approval steps, can be retried from the failed step, and can be cancelled.' },
-  { icon: Activity, title: 'Full visibility', text: 'Every run has a trace: which tools ran, how long they took, what failed. Managers get an audit log of who did what.' },
+  { icon: Activity, wide: true, title: 'Full visibility', text: 'Every run has a trace: which tools ran, how long they took and what failed. Managers get an audit log of who did what.', chips: ['Run traces', 'Audit log', 'Answer ratings'] },
+]
+
+/** From `python -m evals.run` on 28 December 2026. Update these only with a new full run. */
+const RESULTS = [
+  { value: '16/17', label: 'right tool chosen' },
+  { value: '6/6', label: 'right passage in the top 3' },
+  { value: '9/9', label: 'document answers grounded' },
+  { value: '2/2', label: 'safety cases passed' },
+]
+
+const FAQ = [
+  { q: 'Can the assistant send an email on its own?', a: 'No. It can only draft and ask for approval. A person with the right role approves the exact text, and the server checks that before anything is sent.' },
+  { q: 'Are emails really delivered?', a: 'In this demo they are simulated by default, so you can try the whole flow without contacting anyone.' },
+  { q: 'What happens when my documents do not have the answer?', a: 'The assistant says it did not find enough information, instead of guessing.' },
+  { q: 'Can another company see my data?', a: 'Each request is limited to your own company in the API, and PostgreSQL row-level security enforces it again in the database.' },
+  { q: 'Is it ready for production data?', a: 'Not as hosted on free tiers. It is a portfolio project: use sample data.' },
 ]
 
 const STEPS = [
   { n: '01', title: 'You ask', text: 'Type a request the way you would say it to a colleague.' },
   { n: '02', title: 'The agent works', text: 'It searches leads and documents, runs analytics, and prepares drafts, using only the tools your role allows.' },
-  { n: '03', title: 'A human approves', text: 'Anything that leaves the building waits for a manager. The approval is enforced by the server, not the screen.' },
+  { n: '03', title: 'A human approves', text: 'Anything sent to a customer waits for a manager. The approval is enforced by the server, not the screen.' },
   { n: '04', title: 'It is recorded', text: 'The result, the approver and the timing land in the activity log and your dashboard.' },
 ]
 
@@ -41,121 +58,122 @@ export default function Landing() {
   const primary = user ? { to: '/dashboard', label: 'Open dashboard' } : { to: '/signup', label: 'Create free account' }
 
   return (
-    <div className="min-h-full bg-navy-950 text-slate-200">
-      <header className="sticky top-0 z-30 border-b border-line/70 bg-navy-950/80 backdrop-blur">
-        <nav className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4" aria-label="Main">
-          <Link to="/" className="flex items-center gap-2">
+    <div className="min-h-full overflow-x-clip bg-navy-950 text-slate-200">
+      <header className="sticky top-0 z-30 px-3 pt-3">
+        <nav className="nx-glass mx-auto flex h-14 max-w-6xl items-center gap-4 rounded-2xl border border-line px-3" aria-label="Main">
+          <Link to="/" className="flex shrink-0 items-center gap-2">
             <Logo size={32} />
-            <span className="font-semibold tracking-tight text-white">Nexora AI</span>
+            <span className="hidden font-bold tracking-tight text-white min-[420px]:inline">Nexora AI</span>
           </Link>
-          <div className="ml-6 hidden items-center gap-6 text-sm text-slate-400 md:flex">
+          <div className="ml-4 hidden items-center gap-6 text-sm text-slate-400 md:flex">
+            <a href="#product" className="hover:text-white">Product</a>
             <a href="#features" className="hover:text-white">Features</a>
             <a href="#how" className="hover:text-white">How it works</a>
             <a href="#security" className="hover:text-white">Security</a>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <ThemeToggle />
             {!user && (
-              <Link to="/login" className="rounded-lg px-3 py-2 text-sm text-slate-300 hover:text-white">
+              <Link to="/login" className="whitespace-nowrap rounded-lg px-2 py-2 text-sm text-slate-300 hover:text-white sm:px-3">
                 Sign in
               </Link>
             )}
-            <Link to={primary.to} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-black transition hover:bg-electric">
+            <Link to={primary.to} className="bg-primary whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold text-on-primary sm:px-4">
               {user ? primary.label : 'Get started'}
             </Link>
           </div>
         </nav>
       </header>
 
+      <main>
       {/* ---------------- hero ---------------- */}
-      <section className="relative overflow-hidden">
+      <section className="relative -mt-[68px] overflow-hidden pt-[68px]">
+        <div className="nx-aurora pointer-events-none absolute inset-0" aria-hidden />
         <div className="nx-grid-bg pointer-events-none absolute inset-0" aria-hidden />
-        <NetworkBackground className="pointer-events-none absolute inset-0 h-full w-full opacity-70" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-24 pt-16 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
-          <div>
+        <NetworkBackground className="pointer-events-none absolute inset-0 h-full w-full opacity-40" />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-14 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-24">
+          <div className="min-w-0">
             <Reveal>
-              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-navy-900/80 px-3 py-1 text-xs text-slate-400">
+              <span className="nx-glass inline-flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-slate-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand" /> AI agent for business operations
               </span>
             </Reveal>
             <Reveal delay={80}>
-              <h1 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                Run your operations in plain English.
-                <span className="text-brand"> Approve what matters.</span>
+              <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.6rem]">
+                Run your operations in plain English. <span className="nx-gradient-text">Approve what matters.</span>
               </h1>
             </Reveal>
             <Reveal delay={160}>
-              <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-400">
-                Nexora AI searches your CRM and documents, analyses your sales, and drafts the follow-up work. Anything
-                that leaves the building waits for a person to say yes.
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-400">
+                Nexora AI searches your CRM and documents, analyses your sales and prepares the follow-up work. Emails to
+                customers wait for a person to say yes.
               </p>
             </Reveal>
             <Reveal delay={240}>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link to={primary.to} className="group inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold text-black transition hover:bg-electric">
+                <Link to={primary.to} className="bg-primary group inline-flex min-h-12 items-center gap-2 rounded-xl px-6 text-sm font-semibold text-on-primary">
                   {primary.label}
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
                 </Link>
-                {!user && (
-                  <Link to="/login" className="rounded-lg border border-line px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-slate-500">
-                    Sign in
-                  </Link>
-                )}
+                <a href="#product" className="nx-glass inline-flex min-h-12 items-center rounded-xl border border-line px-6 text-sm font-semibold text-slate-200 hover:border-brand">
+                  See the product
+                </a>
               </div>
             </Reveal>
             <Reveal delay={320}>
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-500">
-                {['Multi-tenant by design', 'Human approval built in', 'Open source stack'].map((t) => (
+              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-400">
+                {['Multi-tenant by design', 'Human approval built in', 'English and Hindi'].map((t) => (
                   <li key={t} className="flex items-center gap-1.5">
-                    <Check className="h-4 w-4 text-brand" /> {t}
+                    <Check className="h-4 w-4 text-brand" aria-hidden /> {t}
                   </li>
                 ))}
               </ul>
             </Reveal>
           </div>
-          <Reveal delay={200} className="nx-float">
-            <AgentDemo />
-            <p className="mt-3 text-center text-xs text-slate-600">Illustrative example with sample data.</p>
+          <Reveal delay={200} className="min-w-0">
+            <div className="nx-frame rounded-2xl">
+              <AgentDemo />
+            </div>
+            <p className="mt-3 text-center text-xs text-slate-500">Illustrative example with sample data.</p>
           </Reveal>
         </div>
       </section>
 
-      {/* ---------------- facts ---------------- */}
-      <section className="border-y border-line bg-navy-900/50">
-        <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 text-center md:grid-cols-4">
-          {[
-            { n: 10, label: 'tools the agent can use' },
-            { n: 4, label: 'roles with enforced permissions' },
-            { n: 16, label: 'tables protected by row-level security' },
-            { n: 0, label: 'emails sent without approval' },
-          ].map((s, i) => (
-            <Reveal key={s.label} delay={i * 90} className="flex flex-col-reverse">
-              <dt className="mt-1 text-sm text-slate-500">{s.label}</dt>
-              <dd className="text-4xl font-semibold tracking-tight text-white">
-                <CountUp to={s.n} />
-              </dd>
-            </Reveal>
-          ))}
-        </dl>
+      {/* ---------------- product ---------------- */}
+      <section id="product" className="mx-auto max-w-5xl scroll-mt-24 px-4 py-20 sm:py-24">
+        <Reveal className="text-center">
+          <p className="text-sm font-semibold text-brand">The product</p>
+          <h2 className="mx-auto mt-2 max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-4xl">One workspace, from the question to the approval.</h2>
+        </Reveal>
+        <Reveal className="mt-10">
+          <ProductShowcase />
+        </Reveal>
       </section>
 
       {/* ---------------- features ---------------- */}
-      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24">
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:py-24">
         <Reveal>
-          <p className="text-sm font-medium text-brand">What is inside</p>
-          <h2 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            One workspace for the work your team repeats every day.
+          <p className="text-sm font-semibold text-brand">What is inside</p>
+          <h2 className="mt-2 max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            The work your team repeats every day, in one place.
           </h2>
         </Reveal>
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f, i) => (
-            <Reveal key={f.title} delay={(i % 3) * 90}>
+            <Reveal key={f.title} delay={(i % 3) * 90} className={f.wide ? 'sm:col-span-2' : ''}>
               <GlowCard className="h-full p-6">
-                <span className="grid h-10 w-10 place-items-center rounded-lg border border-line bg-navy-800 text-brand">
-                  <f.icon className="h-5 w-5" />
+                <span className="bg-primary grid h-11 w-11 place-items-center rounded-xl text-on-primary">
+                  <f.icon className="h-5 w-5" aria-hidden />
                 </span>
-                <h3 className="mt-4 font-medium text-white">{f.title}</h3>
+                <h3 className="mt-5 text-base font-semibold text-white">{f.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-400">{f.text}</p>
+                {f.chips && (
+                  <ul className="mt-4 flex flex-wrap gap-2">
+                    {f.chips.map((c) => (
+                      <li key={c} className="rounded-full border border-line bg-navy-800 px-2.5 py-1 font-mono text-[11px] text-slate-300">{c}</li>
+                    ))}
+                  </ul>
+                )}
               </GlowCard>
             </Reveal>
           ))}
@@ -163,16 +181,14 @@ export default function Landing() {
       </section>
 
       {/* ---------------- how it works ---------------- */}
-      <section id="how" className="scroll-mt-20 border-t border-line bg-navy-900/40">
+      <section id="how" className="scroll-mt-24 border-t border-line bg-navy-900/40">
         <div className="mx-auto max-w-6xl px-4 py-24">
           <Reveal>
             <p className="text-sm font-medium text-brand">How it works</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">From a sentence to a recorded result.</h2>
           </Reveal>
           <ol className="relative mt-14 grid gap-10 md:grid-cols-4 md:gap-6">
-            <div className="absolute left-0 right-0 top-[19px] hidden h-px bg-line md:block" aria-hidden>
-              <div className="h-full w-1/4 bg-gradient-to-r from-transparent via-brand to-transparent" style={{ animation: 'nx-sweep 4.5s linear infinite' }} />
-            </div>
+            <div className="absolute left-0 right-0 top-[19px] hidden h-px bg-gradient-to-r from-brand via-electric to-transparent md:block" aria-hidden />
             {STEPS.map((s, i) => (
               <Reveal key={s.n} delay={i * 120}>
                 <li className="relative list-none">
@@ -187,7 +203,7 @@ export default function Landing() {
       </section>
 
       {/* ---------------- security ---------------- */}
-      <section id="security" className="mx-auto grid max-w-6xl scroll-mt-20 gap-12 px-4 py-24 lg:grid-cols-[0.9fr_1.1fr]">
+      <section id="security" className="mx-auto grid max-w-6xl scroll-mt-24 gap-12 px-4 py-24 lg:grid-cols-[0.9fr_1.1fr]">
         <Reveal>
           <p className="text-sm font-medium text-brand">Built to be trusted</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">The agent is powerful. Its limits are enforced.</h2>
@@ -212,41 +228,74 @@ export default function Landing() {
         </ul>
       </section>
 
-      {/* ---------------- stack ---------------- */}
-      <section className="border-y border-line py-8" aria-label="Technology">
-        <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_12%,#000_88%,transparent)]">
-          <div className="nx-marquee flex w-max gap-10 whitespace-nowrap font-mono text-sm text-slate-500">
-            {[...STACK, ...STACK].map((t, i) => (
-              <span key={i} className="flex items-center gap-10">
-                {t}
-                <span className="h-1 w-1 rounded-full bg-brand/60" />
-              </span>
+      {/* ---------------- measured results ---------------- */}
+      <section className="border-y border-line bg-navy-900/50" aria-labelledby="results-title">
+        <div className="mx-auto max-w-6xl px-4 py-20">
+          <Reveal className="text-center">
+            <p className="text-sm font-semibold text-brand">Measured, not just claimed</p>
+            <h2 id="results-title" className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">How the assistant did on its test set.</h2>
+          </Reveal>
+          <dl className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {RESULTS.map((r, i) => (
+              <Reveal key={r.label} delay={i * 80} className="flex flex-col-reverse justify-end rounded-2xl border border-line bg-navy-900 p-6 text-center">
+                <dt className="mt-2 text-sm text-slate-400">{r.label}</dt>
+                <dd className="nx-gradient-text text-4xl font-extrabold tracking-tight tabular-nums">{r.value}</dd>
+              </Reveal>
             ))}
-          </div>
+          </dl>
+          <p className="mx-auto mt-6 max-w-2xl text-center text-xs leading-relaxed text-slate-500">
+            One run on 28 December 2026 with openai/gpt-oss-120b. These are small test sets, so read them as a check that
+            the safeguards work, not as a benchmark.
+          </p>
+          <ul className="mt-10 flex flex-wrap justify-center gap-2" aria-label="Built with">
+            {STACK.map((t) => (
+              <li key={t} className="rounded-full border border-line px-3 py-1 font-mono text-xs text-slate-400">{t}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ---------------- questions ---------------- */}
+      <section className="mx-auto max-w-3xl px-4 py-20 sm:py-24" aria-labelledby="faq-title">
+        <Reveal>
+          <h2 id="faq-title" className="text-center text-3xl font-bold tracking-tight text-white sm:text-4xl">Fair questions.</h2>
+        </Reveal>
+        <div className="mt-10 space-y-3">
+          {FAQ.map((f) => (
+            <details key={f.q} className="group rounded-2xl border border-line bg-navy-900 px-5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium text-slate-100 [&::-webkit-details-marker]:hidden">
+                {f.q}
+                <ChevronDown className="h-4 w-4 shrink-0 text-brand transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <p className="pb-5 text-sm leading-relaxed text-slate-400">{f.a}</p>
+            </details>
+          ))}
         </div>
       </section>
 
       {/* ---------------- CTA ---------------- */}
-      <section className="relative overflow-hidden">
-        <NetworkBackground className="pointer-events-none absolute inset-0 h-full w-full opacity-40" />
-        <Reveal className="relative mx-auto max-w-3xl px-4 py-24 text-center">
-          <Mail className="mx-auto h-8 w-8 text-brand" />
-          <h2 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">See it work on sample business data.</h2>
-          <p className="mx-auto mt-4 max-w-xl text-slate-400">
-            Create an account and your workspace opens ready to explore. Emails are simulated, so nothing real is ever sent.
-          </p>
-          <Link to={primary.to} className="group mt-8 inline-flex items-center gap-2 rounded-lg bg-brand px-6 py-3 text-sm font-semibold text-black transition hover:bg-electric">
-            {primary.label}
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </Link>
+      <section className="px-4 pb-20">
+        <Reveal className="nx-frame relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-line bg-navy-900 px-6 py-16 text-center">
+          <div className="nx-aurora pointer-events-none absolute inset-0" aria-hidden />
+          <div className="relative">
+            <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">See it work on sample business data.</h2>
+            <p className="mx-auto mt-4 max-w-xl text-slate-400">
+              Create an account and your workspace opens ready to explore. Emails are simulated by default.
+            </p>
+            <Link to={primary.to} className="bg-primary group mt-8 inline-flex min-h-12 items-center gap-2 rounded-xl px-7 text-sm font-semibold text-on-primary">
+              {primary.label}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
+            </Link>
+          </div>
         </Reveal>
       </section>
+      </main>
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-8 text-sm text-slate-500">
           <Logo size={24} />
           <span>Nexora AI · Your Intelligent AI Agent for Business Operations</span>
-          <span className="ml-auto">A portfolio project. Free-tier demo, not for production data.</span>
+          <span className="sm:ml-auto">A portfolio project. Free-tier demo, not for production data.</span>
         </div>
       </footer>
     </div>
