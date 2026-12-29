@@ -36,7 +36,7 @@ export default function ProductShowcase() {
             aria-controls="screen-panel"
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
-            className={`min-h-10 flex-1 cursor-pointer rounded-full px-2 text-sm font-medium ${i === active ? 'bg-primary text-on-primary' : 'text-slate-400 hover:text-white'}`}
+            className={`min-h-10 flex-1 cursor-pointer rounded-full px-2 text-sm font-medium ${i === active ? 'bg-brand text-black' : 'text-slate-400 hover:text-white'}`}
           >
             {s.label}
           </button>

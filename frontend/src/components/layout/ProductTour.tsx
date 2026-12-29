@@ -180,7 +180,7 @@ export default function ProductTour() {
             <button
               ref={nextRef}
               onClick={() => (last ? close() : setIndex(index + 1))}
-              className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-sm font-medium text-on-primary"
+              className="inline-flex items-center gap-1 rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-black hover:opacity-90"
             >
               {last ? 'Finish' : 'Next'} {!last && <ArrowRight className="h-3.5 w-3.5" aria-hidden />}
             </button>

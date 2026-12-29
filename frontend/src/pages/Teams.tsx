@@ -399,7 +399,7 @@ function TeamModal({
             ) : (
               people.map((p) => (
                 <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-navy-800">
-                  <input type="checkbox" checked={members.has(p.id)} onChange={() => toggle(p.id)} className="h-4 w-4 accent-primary" />
+                  <input type="checkbox" checked={members.has(p.id)} onChange={() => toggle(p.id)} className="h-4 w-4 accent-[var(--color-brand,#a78bfa)]" />
                   <span className="min-w-0 flex-1 truncate">{p.full_name}</span>
                   <span className="text-xs text-slate-500">{p.role_label}</span>
                 </label>

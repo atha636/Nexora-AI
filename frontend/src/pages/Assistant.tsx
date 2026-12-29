@@ -518,7 +518,7 @@ export default function Assistant() {
               type="submit"
               aria-label="Send message"
               disabled={!draft.trim() || busy}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-on-primary transition disabled:cursor-not-allowed disabled:opacity-40"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand text-black transition hover:bg-electric disabled:cursor-not-allowed disabled:opacity-40"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ArrowUp className="h-4 w-4" aria-hidden />}
             </button>

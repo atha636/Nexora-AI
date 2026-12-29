@@ -87,7 +87,7 @@ export default function AgentDemo() {
             <div className="mt-2.5 flex items-center gap-2">
               <span
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-500 ${
-                  approved ? 'bg-brand/15 text-brand' : 'bg-primary text-on-primary'
+                  approved ? 'bg-brand/15 text-brand' : 'bg-brand text-black'
                 }`}
               >
                 {approved ? '✓ Approved' : 'Approve 12 emails'}

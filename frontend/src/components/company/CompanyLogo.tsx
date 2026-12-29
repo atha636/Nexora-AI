@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { accountApi } from '../../lib/api'
 import type { Organization } from '../../lib/types'
 
-const DEFAULT_COLOR = '#7c5cf0'
+const DEFAULT_COLOR = '#2fcb8b'
 
 /** Picks black or white text for a background colour so the initial stays readable. */
 export function readableOn(hex: string): string {

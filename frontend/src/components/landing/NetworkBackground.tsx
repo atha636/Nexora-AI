@@ -29,7 +29,7 @@ export default function NetworkBackground({ className = '' }: { className?: stri
             className="nx-edge"
             style={{ animationDuration: `${2.5 + (i % 5) * 0.7}s` }}
             x1={NODES[a][0]} y1={NODES[a][1]} x2={NODES[b][0]} y2={NODES[b][1]}
-            stroke="var(--color-brand)" strokeOpacity="0.35" strokeWidth="1"
+            stroke="#2fcb8b" strokeOpacity="0.35" strokeWidth="1"
           />
         ))}
         {NODES.map(([x, y], i) => (
@@ -38,7 +38,7 @@ export default function NetworkBackground({ className = '' }: { className?: stri
             className="nx-node"
             style={{ animationDelay: `${(i * 0.37) % 4}s` }}
             cx={x} cy={y} r={i % 4 === 0 ? 4 : 2.6}
-            fill={i % 4 === 0 ? 'var(--color-electric)' : 'var(--color-brand)'}
+            fill={i % 4 === 0 ? '#5fe0aa' : '#2fcb8b'}
           />
         ))}
       </g>

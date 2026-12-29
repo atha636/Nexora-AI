@@ -73,7 +73,7 @@ export default function AppLayout() {
   const collapseLabel = collapsed ? t('shell.expandMenu') : t('shell.collapseMenu')
 
   return (
-    <div className="nx-app-bg flex h-full flex-col print:block print:h-auto">
+    <div className="flex h-full flex-col print:block print:h-auto">
       <SupportBanner />
       <div className="flex min-h-0 flex-1 print:block">
         <aside
@@ -143,7 +143,7 @@ export default function AppLayout() {
                   {user?.organization.name} · {user?.role_label}
                 </p>
               </div>
-              <div aria-hidden className="hidden h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary sm:grid">
+              <div aria-hidden className="hidden h-8 w-8 shrink-0 place-items-center rounded-full bg-brand text-xs font-semibold text-black sm:grid">
                 {user?.full_name.charAt(0).toUpperCase()}
               </div>
               <button

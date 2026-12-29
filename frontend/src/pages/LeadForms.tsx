@@ -43,7 +43,7 @@ function FormEditor({ editing, onClose }: { editing: LeadForm | null; onClose: (
   })
   const flag = (k: 'ask_phone' | 'ask_company' | 'ask_city' | 'ask_message', label: string) => (
     <label className="flex items-center gap-2 text-sm text-slate-300">
-      <input type="checkbox" checked={!!v[k]} onChange={(e) => setV({ ...v, [k]: e.target.checked })} className="size-4 accent-primary" />
+      <input type="checkbox" checked={!!v[k]} onChange={(e) => setV({ ...v, [k]: e.target.checked })} className="size-4 accent-[var(--color-brand,#a78bfa)]" />
       {label}
     </label>
   )

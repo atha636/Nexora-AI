@@ -34,7 +34,7 @@ export default function TaskItem({
         disabled={!editable || busy}
         onClick={() => onToggle(task)}
         className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border transition ${
-          done ? 'border-primary bg-primary text-on-primary' : 'border-slate-500 hover:border-brand'
+          done ? 'border-brand bg-brand text-black' : 'border-slate-500 hover:border-brand'
         } disabled:opacity-50`}
       >
         {done && <Check className="h-3.5 w-3.5" aria-hidden />}

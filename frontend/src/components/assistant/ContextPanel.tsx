@@ -139,7 +139,7 @@ export default function ContextPanel({
                 <button
                   type="submit"
                   disabled={text.trim().length < 2 || add.isPending}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-sm font-medium text-on-primary disabled:opacity-40"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-brand px-3 text-sm font-medium text-black hover:bg-electric disabled:opacity-40"
                 >
                   <Plus className="h-4 w-4" aria-hidden /> Add
                 </button>

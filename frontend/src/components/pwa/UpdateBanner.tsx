@@ -32,7 +32,7 @@ export default function UpdateBanner() {
           setReloading(true)
           activateWaitingServiceWorker()
         }}
-        className="rounded-md bg-primary px-3 py-1 font-medium text-on-primary disabled:opacity-60"
+        className="rounded-md bg-brand px-3 py-1 font-medium text-black hover:bg-electric disabled:opacity-60"
       >
         {reloading ? 'Reloading…' : 'Reload'}
       </button>

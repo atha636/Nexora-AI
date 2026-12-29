@@ -1,13 +1,15 @@
 import {
-  Activity, ArrowRight, BookOpen, ChartColumn, Check, ChevronDown, GitBranch, Lock, MessageSquare, ShieldCheck, Users,
+  Activity, ArrowRight, BookOpen, ChartColumn, Check, ChevronDown, GitBranch, Lock, MessageSquare, Pause, Play, ShieldCheck, Users,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AgentCore3D from '../components/landing/AgentCore3D'
 import AgentDemo from '../components/landing/AgentDemo'
-import { GlowCard, Reveal } from '../components/landing/Motion'
-import NetworkBackground from '../components/landing/NetworkBackground'
+import { GlowCard, Reveal, ScrollProgress, StandUp } from '../components/landing/Motion'
 import ProductShowcase from '../components/landing/ProductShowcase'
 import { Logo } from '../components/ui/Logo'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
+import { prefersReducedMotion } from '../hooks/useInView'
 import { useAuth } from '../lib/auth'
 
 const FEATURES = [
@@ -55,10 +57,32 @@ const STACK = ['React', 'TypeScript', 'FastAPI', 'LangGraph', 'Groq', 'PostgreSQ
 
 export default function Landing() {
   const { user } = useAuth()
+  const [paused, setPaused] = useState(false)
+  const [reduced] = useState(prefersReducedMotion)
+  useEffect(() => {
+    if (!paused) return
+    document.documentElement.dataset.motion = 'paused'
+    return () => {
+      delete document.documentElement.dataset.motion
+    }
+  }, [paused])
   const primary = user ? { to: '/dashboard', label: 'Open dashboard' } : { to: '/signup', label: 'Create free account' }
 
   return (
     <div className="min-h-full overflow-x-clip bg-navy-950 text-slate-200">
+      <ScrollProgress />
+      {!reduced && (
+        <button
+          type="button"
+          onClick={() => setPaused((v) => !v)}
+          aria-pressed={paused}
+          aria-label="Pause motion"
+          title={paused ? 'Play motion' : 'Pause motion'}
+          className="nx-glass fixed bottom-4 right-4 z-40 grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-line text-slate-300 hover:text-white"
+        >
+          {paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
+        </button>
+      )}
       <header className="sticky top-0 z-30 px-3 pt-3">
         <nav className="nx-glass mx-auto flex h-14 max-w-6xl items-center gap-4 rounded-2xl border border-line px-3" aria-label="Main">
           <Link to="/" className="flex shrink-0 items-center gap-2">
@@ -78,7 +102,7 @@ export default function Landing() {
                 Sign in
               </Link>
             )}
-            <Link to={primary.to} className="bg-primary whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold text-on-primary sm:px-4">
+            <Link to={primary.to} className="bg-brand whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold text-black hover:bg-electric sm:px-4">
               {user ? primary.label : 'Get started'}
             </Link>
           </div>
@@ -90,7 +114,6 @@ export default function Landing() {
       <section className="relative -mt-[68px] overflow-hidden pt-[68px]">
         <div className="nx-aurora pointer-events-none absolute inset-0" aria-hidden />
         <div className="nx-grid-bg pointer-events-none absolute inset-0" aria-hidden />
-        <NetworkBackground className="pointer-events-none absolute inset-0 h-full w-full opacity-40" />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-14 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-24">
           <div className="min-w-0">
             <Reveal>
@@ -111,7 +134,7 @@ export default function Landing() {
             </Reveal>
             <Reveal delay={240}>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link to={primary.to} className="bg-primary group inline-flex min-h-12 items-center gap-2 rounded-xl px-6 text-sm font-semibold text-on-primary">
+                <Link to={primary.to} className="bg-brand group inline-flex min-h-12 items-center gap-2 rounded-xl px-6 text-sm font-semibold text-black hover:bg-electric">
                   {primary.label}
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
                 </Link>
@@ -130,11 +153,8 @@ export default function Landing() {
               </ul>
             </Reveal>
           </div>
-          <Reveal delay={200} className="min-w-0">
-            <div className="nx-frame rounded-2xl">
-              <AgentDemo />
-            </div>
-            <p className="mt-3 text-center text-xs text-slate-500">Illustrative example with sample data.</p>
+          <Reveal delay={200} className="mx-auto w-full min-w-0 max-w-[560px]">
+            <AgentCore3D paused={paused} />
           </Reveal>
         </div>
       </section>
@@ -145,9 +165,11 @@ export default function Landing() {
           <p className="text-sm font-semibold text-brand">The product</p>
           <h2 className="mx-auto mt-2 max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-4xl">One workspace, from the question to the approval.</h2>
         </Reveal>
-        <Reveal className="mt-10">
-          <ProductShowcase />
-        </Reveal>
+        <div className="mt-10">
+          <StandUp>
+            <ProductShowcase />
+          </StandUp>
+        </div>
       </section>
 
       {/* ---------------- features ---------------- */}
@@ -162,7 +184,7 @@ export default function Landing() {
           {FEATURES.map((f, i) => (
             <Reveal key={f.title} delay={(i % 3) * 90} className={f.wide ? 'sm:col-span-2' : ''}>
               <GlowCard className="h-full p-6">
-                <span className="bg-primary grid h-11 w-11 place-items-center rounded-xl text-on-primary">
+                <span className="nx-raise grid h-11 w-11 place-items-center rounded-xl bg-brand text-black">
                   <f.icon className="h-5 w-5" aria-hidden />
                 </span>
                 <h3 className="mt-5 text-base font-semibold text-white">{f.title}</h3>
@@ -187,18 +209,28 @@ export default function Landing() {
             <p className="text-sm font-medium text-brand">How it works</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">From a sentence to a recorded result.</h2>
           </Reveal>
-          <ol className="relative mt-14 grid gap-10 md:grid-cols-4 md:gap-6">
-            <div className="absolute left-0 right-0 top-[19px] hidden h-px bg-gradient-to-r from-brand via-electric to-transparent md:block" aria-hidden />
-            {STEPS.map((s, i) => (
-              <Reveal key={s.n} delay={i * 120}>
-                <li className="relative list-none">
-                  <span className="relative z-10 grid h-10 w-10 place-items-center rounded-full border border-line bg-navy-950 font-mono text-xs text-brand">{s.n}</span>
-                  <h3 className="mt-4 font-medium text-white">{s.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-400">{s.text}</p>
+          <div className="mt-12 grid items-center gap-12 lg:grid-cols-2">
+            <ol className="relative space-y-8">
+              <div className="absolute bottom-5 left-[19px] top-5 w-px bg-gradient-to-b from-brand to-transparent" aria-hidden />
+              {STEPS.map((s, i) => (
+                <li key={s.n} className="list-none">
+                  <Reveal delay={i * 100} className="relative flex gap-5">
+                    <span className="relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-navy-950 font-mono text-xs text-brand">{s.n}</span>
+                    <div>
+                      <h3 className="font-semibold text-white">{s.title}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-400">{s.text}</p>
+                    </div>
+                  </Reveal>
                 </li>
-              </Reveal>
-            ))}
-          </ol>
+              ))}
+            </ol>
+            <Reveal delay={150} className="min-w-0">
+              <div className="nx-frame rounded-2xl">
+                <AgentDemo />
+              </div>
+              <p className="mt-3 text-center text-xs text-slate-500">Illustrative example with sample data.</p>
+            </Reveal>
+          </div>
         </div>
       </section>
 
@@ -277,12 +309,15 @@ export default function Landing() {
       <section className="px-4 pb-20">
         <Reveal className="nx-frame relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-line bg-navy-900 px-6 py-16 text-center">
           <div className="nx-aurora pointer-events-none absolute inset-0" aria-hidden />
+          <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-60" aria-hidden>
+            <div className="nx-floor" />
+          </div>
           <div className="relative">
             <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">See it work on sample business data.</h2>
             <p className="mx-auto mt-4 max-w-xl text-slate-400">
               Create an account and your workspace opens ready to explore. Emails are simulated by default.
             </p>
-            <Link to={primary.to} className="bg-primary group mt-8 inline-flex min-h-12 items-center gap-2 rounded-xl px-7 text-sm font-semibold text-on-primary">
+            <Link to={primary.to} className="bg-brand group mt-8 inline-flex min-h-12 items-center gap-2 rounded-xl px-7 text-sm font-semibold text-black hover:bg-electric">
               {primary.label}
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
             </Link>
