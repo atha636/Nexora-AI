@@ -1,3 +1,4 @@
+import { celebrate } from '../lib/celebrate'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, ShieldCheck, XCircle } from 'lucide-react'
 import { useState } from 'react'
@@ -43,6 +44,7 @@ export default function Approvals() {
     mutationFn: (id: string) => approvalsApi.approve(id),
     onSuccess: (a) => {
       a.status === 'executed' ? toast.success(a.result?.simulated ? 'Approved. Email send simulated.' : 'Approved and sent.') : toast.error(a.error_message ?? 'Approved, but sending failed.')
+      if (a.status === 'executed') celebrate()
       done()
     },
     onError: (e) => {

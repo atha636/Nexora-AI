@@ -1,15 +1,14 @@
 import {
-  Activity, ArrowRight, BookOpen, ChartColumn, Check, ChevronDown, GitBranch, Lock, MessageSquare, Pause, Play, ShieldCheck, Users,
+  Activity, ArrowRight, BookOpen, ChartColumn, Check, ChevronDown, GitBranch, Lock, MessageSquare, ShieldCheck, Users,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AgentCore3D from '../components/landing/AgentCore3D'
 import AgentDemo from '../components/landing/AgentDemo'
 import { GlowCard, Reveal, ScrollProgress, StandUp } from '../components/landing/Motion'
 import ProductShowcase from '../components/landing/ProductShowcase'
 import { Logo } from '../components/ui/Logo'
+import { MotionToggle } from '../components/ui/MotionToggle'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
-import { prefersReducedMotion } from '../hooks/useInView'
 import { useAuth } from '../lib/auth'
 
 const FEATURES = [
@@ -57,32 +56,12 @@ const STACK = ['React', 'TypeScript', 'FastAPI', 'LangGraph', 'Groq', 'PostgreSQ
 
 export default function Landing() {
   const { user } = useAuth()
-  const [paused, setPaused] = useState(false)
-  const [reduced] = useState(prefersReducedMotion)
-  useEffect(() => {
-    if (!paused) return
-    document.documentElement.dataset.motion = 'paused'
-    return () => {
-      delete document.documentElement.dataset.motion
-    }
-  }, [paused])
   const primary = user ? { to: '/dashboard', label: 'Open dashboard' } : { to: '/signup', label: 'Create free account' }
 
   return (
     <div className="min-h-full overflow-x-clip bg-navy-950 text-slate-200">
       <ScrollProgress />
-      {!reduced && (
-        <button
-          type="button"
-          onClick={() => setPaused((v) => !v)}
-          aria-pressed={paused}
-          aria-label="Pause motion"
-          title={paused ? 'Play motion' : 'Pause motion'}
-          className="nx-glass fixed bottom-4 right-4 z-40 grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-line text-slate-300 hover:text-white"
-        >
-          {paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
-        </button>
-      )}
+      <MotionToggle className="nx-glass fixed bottom-4 right-4 z-40 grid h-11 w-11 place-items-center !rounded-full border border-line" />
       <header className="sticky top-0 z-30 px-3 pt-3">
         <nav className="nx-glass mx-auto flex h-14 max-w-6xl items-center gap-4 rounded-2xl border border-line px-3" aria-label="Main">
           <Link to="/" className="flex shrink-0 items-center gap-2">
@@ -154,7 +133,7 @@ export default function Landing() {
             </Reveal>
           </div>
           <Reveal delay={200} className="mx-auto w-full min-w-0 max-w-[560px]">
-            <AgentCore3D paused={paused} />
+            <AgentCore3D />
           </Reveal>
         </div>
       </section>

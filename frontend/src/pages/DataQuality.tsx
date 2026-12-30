@@ -60,7 +60,7 @@ export default function DataQuality() {
             aria-valuemin={0}
             aria-valuemax={100}
           >
-            <div className="h-full rounded-full bg-brand" style={{ width: `${s.score_pct}%` }} />
+            <div className="nx-grow h-full rounded-full bg-brand" style={{ width: `${s.score_pct}%` }} />
           </div>
           {s.scanned_limit_hit && <p className="mt-3 text-xs text-amber-300">Only the first 5,000 leads were checked.</p>}
         </Card>

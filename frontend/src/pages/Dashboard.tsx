@@ -132,7 +132,7 @@ export default function Dashboard() {
           <Card key={label} lift className="p-5">
             <div className="flex items-center justify-between">
               <p className="text-sm text-slate-400">{t(label)}</p>
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand/15 text-brand">
+              <span className="nx-icon-pop grid h-8 w-8 place-items-center rounded-lg bg-brand/15 text-brand">
                 <Icon className="h-4 w-4" aria-hidden />
               </span>
             </div>

@@ -1,3 +1,4 @@
+import { useMotion } from '../lib/motion'
 import { useQuery } from '@tanstack/react-query'
 import { Gauge, ThumbsUp, Timer, Wrench } from 'lucide-react'
 import { useState } from 'react'
@@ -28,6 +29,7 @@ function Stat({ icon: Icon, label, value, hint }: { icon: typeof Gauge; label: s
 const RANGES = [7, 30, 90] as const
 
 export default function AIQuality() {
+  const animate = useMotion()
   const [days, setDays] = useState<number>(30)
   const q = useQuery({ queryKey: ['ai-quality', days], queryFn: () => qualityApi.overview(days) })
   const o = q.data
@@ -96,8 +98,8 @@ export default function AIQuality() {
                   <XAxis dataKey="name" tick={{ fill: MUTED, fontSize: 12 }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
                   <YAxis tick={{ fill: MUTED, fontSize: 12 }} axisLine={false} tickLine={false} width={32} allowDecimals={false} />
                   <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} contentStyle={{ background: 'var(--color-navy-900)', border: '1px solid var(--color-line)', borderRadius: 8, fontSize: 12 }} />
-                  <Bar dataKey="runs" name="Runs" fill={SERIES.blue} radius={[4, 4, 0, 0]} maxBarSize={24} />
-                  <Bar dataKey="failed" name="Failed" fill={SERIES.orange} radius={[4, 4, 0, 0]} maxBarSize={24} />
+                  <Bar isAnimationActive={animate} dataKey="runs" name="Runs" fill={SERIES.blue} radius={[4, 4, 0, 0]} maxBarSize={24} />
+                  <Bar isAnimationActive={animate} dataKey="failed" name="Failed" fill={SERIES.orange} radius={[4, 4, 0, 0]} maxBarSize={24} />
                 </BarChart>
               </ChartBox>
             )}

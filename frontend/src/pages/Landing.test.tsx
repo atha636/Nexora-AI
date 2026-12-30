@@ -7,8 +7,6 @@ vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: auth.user }) }))
 
 import Landing from './Landing'
 
-// jsdom has no canvas; the 3D scene simply does not draw there
-HTMLCanvasElement.prototype.getContext = () => null
 
 const setup = () => render(<MemoryRouter><Landing /></MemoryRouter>)
 
@@ -47,14 +45,14 @@ describe('Landing page', () => {
     expect(tab('Dashboard')).toHaveFocus()
   })
 
-  it('has a button that pauses all motion, and cleans up when leaving', () => {
+  it('has a button that pauses all motion', () => {
     auth.user = null
-    const { unmount } = setup()
+    setup()
     const button = screen.getByRole('button', { name: 'Pause motion' })
     fireEvent.click(button)
     expect(button).toHaveAttribute('aria-pressed', 'true')
-    expect(document.documentElement.dataset.motion).toBe('paused')
-    unmount()
+    expect(document.documentElement.dataset.motion).toBe('off')
+    fireEvent.click(button)
     expect(document.documentElement.dataset.motion).toBeUndefined()
   })
 })

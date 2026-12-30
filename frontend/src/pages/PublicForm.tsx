@@ -38,7 +38,8 @@ export default function PublicForm() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-8">
+    <main className="nx-stagger relative isolate mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-8">
+      <div className="nx-ambient !fixed" aria-hidden />
       <div className="mb-2 flex justify-end"><LanguageSwitcher /></div>
       {info.isLoading && <p className="text-sm text-slate-400" role="status">{t('pf.loading')}</p>}
       {info.isError && (
