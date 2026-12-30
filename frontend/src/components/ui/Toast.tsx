@@ -36,12 +36,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role={t.kind === 'error' ? 'alert' : 'status'}
-            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-line bg-navy-800 p-3 text-sm shadow-xl shadow-black/40"
+            className="nx-toast pointer-events-auto flex items-start gap-3 rounded-xl border border-line bg-navy-800 p-3 text-sm shadow-xl shadow-black/40"
           >
             {t.kind === 'success' ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden />
+              <CheckCircle2 className="nx-icon-pop mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden />
             ) : (
-              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden />
+              <XCircle className="nx-icon-pop mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden />
             )}
             <span>{t.message}</span>
           </div>

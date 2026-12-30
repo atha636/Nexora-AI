@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { prefersReducedMotion } from '../../hooks/useInView'
+import { motionEnabled } from '../../lib/motion'
 
 /** Counts from the previous value to `value` (so refreshed data glides instead of jumping). */
 export function AnimatedNumber({ value, format, duration = 900 }: { value: number; format: (n: number) => string; duration?: number }) {
-  const [shown, setShown] = useState(prefersReducedMotion() ? value : 0)
+  const [shown, setShown] = useState(motionEnabled() ? 0 : value)
   const from = useRef(shown)
   useEffect(() => {
-    if (prefersReducedMotion()) {
+    if (!motionEnabled()) {
       setShown(value)
       return
     }
