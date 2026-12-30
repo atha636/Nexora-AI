@@ -83,7 +83,7 @@ export default function NotificationBell() {
         onClick={() => setOpen((o) => !o)}
         className="relative rounded-md p-2 text-slate-400 hover:bg-navy-700 hover:text-white"
       >
-        <Bell className="h-5 w-5" />
+        <Bell className={`h-5 w-5 ${unread > 0 ? 'nx-ring' : ''}`} />
         {unread > 0 && (
           <span className="absolute right-0.5 top-0.5 grid min-w-[1.1rem] place-items-center rounded-full bg-brand px-1 text-[10px] font-bold leading-[1.1rem] text-black">
             {unread > 9 ? '9+' : unread}

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { prefersReducedMotion } from '../../hooks/useInView'
+import { useMotion } from '../../lib/motion'
 import { edges, project, rotate, spherePoints, type Vec } from './scene'
 
 const TOOLS = ['search_leads', 'draft_email', 'search_documents', 'query_analytics', 'request_approval']
@@ -13,8 +14,9 @@ const RINGS = [
  * It leans towards the pointer, stops when off screen or paused, and is a single still frame when the
  * visitor has asked for reduced motion. Decorative: the same tools are listed as text further down.
  */
-export default function AgentCore3D({ paused = false }: { paused?: boolean }) {
+export default function AgentCore3D({ labels = true }: { labels?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const paused = !useMotion()
   const pausedRef = useRef(paused)
   useEffect(() => {
     pausedRef.current = paused
@@ -102,7 +104,7 @@ export default function AgentCore3D({ paused = false }: { paused?: boolean }) {
       }
 
       const mono = style.getPropertyValue('--font-mono') || 'monospace'
-      TOOLS.map((name, i) => {
+      ;(labels ? TOOLS : []).map((name, i) => {
         const ring = RINGS[i % RINGS.length]
         const a = (i / TOOLS.length) * Math.PI * 2 + time * ring.speed
         return { name, ...at([Math.cos(a) * ring.radius, Math.sin(a) * ring.radius * Math.sin(ring.tilt), Math.sin(a) * ring.radius * Math.cos(ring.tilt)]) }
@@ -184,7 +186,7 @@ export default function AgentCore3D({ paused = false }: { paused?: boolean }) {
       seen?.disconnect()
       theme?.disconnect()
     }
-  }, [])
+  }, [labels])
 
   return <canvas ref={ref} aria-hidden className="block aspect-square w-full" />
 }

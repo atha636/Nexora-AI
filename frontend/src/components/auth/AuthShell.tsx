@@ -1,9 +1,11 @@
 import { BookOpen, GitBranch, MessageSquare, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import AgentCore3D from '../landing/AgentCore3D'
 import AgentDemo from '../landing/AgentDemo'
 import NetworkBackground from '../landing/NetworkBackground'
 import { Logo } from '../ui/Logo'
+import { MotionToggle } from '../ui/MotionToggle'
 
 const POINTS = [
   { icon: MessageSquare, title: 'Ask in plain English', text: 'Leads, sales and documents, one conversation.' },
@@ -21,7 +23,7 @@ export default function AuthShell({ title, subtitle, children }: { title: string
           <span className="text-lg font-semibold tracking-tight">Nexora AI</span>
         </Link>
 
-        <div className="mx-auto my-auto w-full max-w-md py-10">
+        <div className="nx-stagger mx-auto my-auto w-full max-w-md py-10">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           <p className="mt-1.5 text-sm text-slate-400">{subtitle}</p>
           <div className="mt-7">{children}</div>
@@ -40,10 +42,15 @@ export default function AuthShell({ title, subtitle, children }: { title: string
         <p className="text-xs text-slate-500">Your Intelligent AI Agent for Business Operations</p>
       </div>
 
+      <MotionToggle className="fixed bottom-3 right-3 z-20 border border-line bg-navy-900" />
+
       <aside className="relative hidden overflow-hidden border-l border-line bg-navy-900/60 lg:block" aria-label="About Nexora AI">
         <div className="nx-aurora pointer-events-none absolute inset-0" aria-hidden />
         <NetworkBackground className="pointer-events-none absolute inset-0 h-full w-full opacity-40" />
-        <div className="relative flex h-full flex-col justify-center gap-10 px-12 py-12 xl:px-16">
+        <div className="pointer-events-none absolute -right-24 -top-16 w-[34rem] opacity-40" aria-hidden>
+          <AgentCore3D labels={false} />
+        </div>
+        <div className="nx-stagger relative flex h-full flex-col justify-center gap-10 px-12 py-12 xl:px-16">
           <div>
             <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight text-white">
               Run your operations in plain English. <span className="nx-gradient-text">Approve what matters.</span>

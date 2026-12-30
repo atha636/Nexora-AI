@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/motion'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartBox, SERIES } from '../charts/Charts'
 import { formatCurrency, formatCurrencyCompact, formatNumber, monthLabel } from '../../lib/format'
@@ -17,6 +18,7 @@ const compact = (unit: AnalyticsResult['unit'], v: number) =>
   unit === 'currency' ? formatCurrencyCompact(v) : unit === 'percent' ? `${v}%` : formatNumber(v)
 
 function Chart({ result }: { result: AnalyticsResult }) {
+  const animate = useMotion()
   const isMonth = result.group_by === 'month'
   const data = result.rows.map((r) => ({ ...r, name: isMonth ? monthLabel(r.label) : r.label }))
   const axis = { tick: { fill: MUTED, fontSize: 12 }, axisLine: false, tickLine: false } as const
@@ -35,7 +37,7 @@ function Chart({ result }: { result: AnalyticsResult }) {
           <XAxis dataKey="name" {...axis} interval="preserveStartEnd" />
           <YAxis {...axis} width={56} tickFormatter={(v) => compact(result.unit, Number(v))} />
           {tip}
-          <Line dataKey="value" name={result.metric_label} stroke={SERIES.blue} strokeWidth={2} dot={{ r: 3 }} />
+          <Line isAnimationActive={animate} dataKey="value" name={result.metric_label} stroke={SERIES.blue} strokeWidth={2} dot={{ r: 3 }} />
         </LineChart>
       ) : (
         <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -43,7 +45,7 @@ function Chart({ result }: { result: AnalyticsResult }) {
           <XAxis dataKey="name" {...axis} interval={0} />
           <YAxis {...axis} width={56} tickFormatter={(v) => compact(result.unit, Number(v))} />
           {tip}
-          <Bar dataKey="value" name={result.metric_label} fill={SERIES.blue} radius={[4, 4, 0, 0]} />
+          <Bar isAnimationActive={animate} dataKey="value" name={result.metric_label} fill={SERIES.blue} radius={[4, 4, 0, 0]} />
         </BarChart>
       )}
     </ChartBox>

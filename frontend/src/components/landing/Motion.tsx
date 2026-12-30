@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { prefersReducedMotion, useInView } from '../../hooks/useInView'
+import { motionEnabled } from '../../lib/motion'
 
 /** Fades and slides its children in when scrolled into view. */
 export function Reveal({ children, delay = 0, className = '' }: { children: ReactNode; delay?: number; className?: string }) {
@@ -23,7 +24,7 @@ export function GlowCard({ children, className = '' }: { children: ReactNode; cl
         const y = e.clientY - r.top
         el.style.setProperty('--mx', `${x}px`)
         el.style.setProperty('--my', `${y}px`)
-        if (e.pointerType !== 'mouse' || document.documentElement.dataset.motion === 'paused') return
+        if (e.pointerType !== 'mouse' || !motionEnabled()) return
         el.style.setProperty('--rx', `${(0.5 - y / r.height) * 7}deg`)
         el.style.setProperty('--ry', `${(x / r.width - 0.5) * 7}deg`)
       }}

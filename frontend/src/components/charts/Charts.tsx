@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/motion'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatCurrencyCompact, formatNumber, monthLabel } from '../../lib/format'
 import type { LabelCount, MonthLeads, MonthRevenue, SalesPerson } from '../../lib/types'
@@ -47,6 +48,7 @@ export function ChartBox({ children, height = 260 }: { children: React.ReactElem
 }
 
 export function RevenueChart({ data, height }: { data: MonthRevenue[]; height?: number }) {
+  const animate = useMotion()
   const rows = data.map((d) => ({ ...d, name: monthLabel(d.month) }))
   return (
     <ChartBox height={height}>
@@ -63,13 +65,14 @@ export function RevenueChart({ data, height }: { data: MonthRevenue[]; height?: 
             />
           )}
         />
-        <Bar dataKey="revenue" fill={SERIES.blue} radius={[4, 4, 0, 0]} maxBarSize={28} />
+        <Bar isAnimationActive={animate} dataKey="revenue" fill={SERIES.blue} radius={[4, 4, 0, 0]} maxBarSize={28} />
       </BarChart>
     </ChartBox>
   )
 }
 
 export function LeadAcquisitionChart({ data, height }: { data: MonthLeads[]; height?: number }) {
+  const animate = useMotion()
   const rows = data.map((d) => ({ ...d, name: monthLabel(d.month) }))
   return (
     <ChartBox height={height}>
@@ -83,13 +86,14 @@ export function LeadAcquisitionChart({ data, height }: { data: MonthLeads[]; hei
             <Tip {...(p as TipProps)} render={(r) => [`New leads: ${r.created}`, `Won so far: ${r.won}`]} />
           )}
         />
-        <Bar dataKey="created" fill={SERIES.aqua} radius={[4, 4, 0, 0]} maxBarSize={28} />
+        <Bar isAnimationActive={animate} dataKey="created" fill={SERIES.aqua} radius={[4, 4, 0, 0]} maxBarSize={28} />
       </BarChart>
     </ChartBox>
   )
 }
 
 export function ConversionChart({ data, height }: { data: MonthLeads[]; height?: number }) {
+  const animate = useMotion()
   const rows = data.map((d) => ({ ...d, name: monthLabel(d.month) }))
   return (
     <ChartBox height={height}>
@@ -107,6 +111,7 @@ export function ConversionChart({ data, height }: { data: MonthLeads[]; height?:
           )}
         />
         <Line
+          isAnimationActive={animate}
           type="monotone"
           dataKey="conversion_rate"
           stroke={SERIES.orange}
@@ -133,6 +138,7 @@ function HorizontalBars({
   tip: (r: Record<string, unknown>) => string[]
   height?: number
 }) {
+  const animate = useMotion()
   return (
     <ChartBox height={height ?? Math.max(200, rows.length * 38 + 20)}>
       <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 56, left: 0, bottom: 0 }}>
@@ -141,6 +147,7 @@ function HorizontalBars({
         <YAxis type="category" dataKey="name" {...axisProps} width={112} />
         <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} content={(p) => <Tip {...(p as TipProps)} render={tip} />} />
         <Bar
+          isAnimationActive={animate}
           dataKey="value"
           fill={color}
           radius={[0, 4, 4, 0]}

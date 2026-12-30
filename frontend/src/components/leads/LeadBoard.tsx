@@ -118,7 +118,7 @@ export default function LeadBoard({ query, onEdit }: { query: LeadQuery; onEdit:
                   <span className="ml-auto rounded-full bg-navy-700 px-2 text-xs tabular-nums text-slate-300">{col.length}</span>
                 </div>
                 <div className="mt-2 h-1 overflow-hidden rounded-full bg-navy-700" aria-hidden>
-                  <div className={`h-full ${accent[status]} transition-all duration-500`} style={{ width: `${share}%` }} />
+                  <div className={`nx-grow h-full ${accent[status]} transition-all duration-500`} style={{ width: `${share}%` }} />
                 </div>
                 <p className="mt-1 text-[11px] text-slate-500">{share}% of shown leads</p>
               </header>

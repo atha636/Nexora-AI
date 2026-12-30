@@ -55,7 +55,7 @@ export default function GoalCard({
         aria-valuetext={`${Math.round(goal.pct)}% of the goal`}
         className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-white/10"
       >
-        <div className={`h-full rounded-full ${goal.status === 'achieved' ? 'bg-emerald-400' : goal.status === 'behind' ? 'bg-amber-400' : 'bg-brand'}`} style={{ width: `${fill}%` }} />
+        <div className={`nx-grow h-full rounded-full ${goal.status === 'achieved' ? 'bg-emerald-400' : goal.status === 'behind' ? 'bg-amber-400' : 'bg-brand'}`} style={{ width: `${fill}%` }} />
         {pace !== null && <div className="absolute inset-y-0 w-0.5 bg-white/70" style={{ left: `${pace}%` }} title="Where you should be today" />}
       </div>
 

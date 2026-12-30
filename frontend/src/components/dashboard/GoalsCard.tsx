@@ -36,7 +36,7 @@ export default function GoalsCard() {
               aria-valuenow={Math.min(Math.round(g.pct), 100)}
               className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"
             >
-              <div className={`h-full rounded-full ${g.status === 'achieved' ? 'bg-emerald-400' : g.status === 'behind' ? 'bg-amber-400' : 'bg-brand'}`} style={{ width: `${Math.min(g.pct, 100)}%` }} />
+              <div className={`nx-grow h-full rounded-full ${g.status === 'achieved' ? 'bg-emerald-400' : g.status === 'behind' ? 'bg-amber-400' : 'bg-brand'}`} style={{ width: `${Math.min(g.pct, 100)}%` }} />
             </div>
             <p className="mt-1.5 text-xs text-slate-500">{goalSentence(g)}</p>
           </li>

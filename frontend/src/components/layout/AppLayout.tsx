@@ -5,6 +5,8 @@ import { useT } from '../../i18n'
 import { useAuth } from '../../lib/auth'
 import SupportBanner from '../platform/SupportBanner'
 import { LanguageSwitcher } from '../ui/LanguageSwitcher'
+import { MotionToggle } from '../ui/MotionToggle'
+import { PageLoader } from '../ui/PageLoader'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import CommandPalette from './CommandPalette'
 import CompanySwitcher from './CompanySwitcher'
@@ -73,7 +75,8 @@ export default function AppLayout() {
   const collapseLabel = collapsed ? t('shell.expandMenu') : t('shell.collapseMenu')
 
   return (
-    <div className="flex h-full flex-col print:block print:h-auto">
+    <div className="relative isolate flex h-full flex-col print:block print:h-auto">
+      <div className="nx-ambient print:hidden" aria-hidden />
       <SupportBanner />
       <div className="flex min-h-0 flex-1 print:block">
         <aside
@@ -93,7 +96,7 @@ export default function AppLayout() {
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="print:hidden flex h-16 shrink-0 items-center justify-between gap-2 border-b border-line bg-navy-900/60 px-3 backdrop-blur sm:px-6">
+          <header className="print:hidden relative flex h-16 shrink-0 items-center justify-between gap-2 border-b border-line bg-navy-900/60 px-3 backdrop-blur sm:px-6">
             <div className="flex min-w-0 items-center gap-1 sm:gap-2">
               <button
                 ref={menuButton}
@@ -135,6 +138,7 @@ export default function AppLayout() {
               </button>
               <CompanySwitcher />
               <LanguageSwitcher />
+              <MotionToggle className="hidden sm:block" />
               <ThemeToggle />
               <NotificationBell />
               <div className="hidden max-w-[11rem] text-right leading-tight md:block">
@@ -155,11 +159,12 @@ export default function AppLayout() {
                 <LogOut className="h-5 w-5" aria-hidden />
               </button>
             </div>
+            <span key={location.pathname} className="nx-route" aria-hidden />
           </header>
           <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 print:overflow-visible print:p-0">
             <div key={location.pathname} className="nx-page">
               {/* Pages load on demand; only the page area waits, the menu and top bar stay put. */}
-              <Suspense fallback={<p className="text-sm text-slate-500">Loading…</p>}>
+              <Suspense fallback={<PageLoader />}>
                 <Outlet />
               </Suspense>
             </div>

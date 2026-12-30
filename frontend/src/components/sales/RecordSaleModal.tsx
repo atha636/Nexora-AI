@@ -1,3 +1,4 @@
+import { celebrate } from '../../lib/celebrate'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { authApi, errorMessage, salesApi } from '../../lib/api'
@@ -44,6 +45,7 @@ function SaleForm({ lead, justWon, onClose }: { lead: SaleLead; justWon: boolean
       }),
     onSuccess: () => {
       toast.success('Sale recorded')
+      celebrate()
       for (const key of [['sales'], ['leads'], ['lead', lead.id], ['dashboard'], ['analytics'], ['goals']]) {
         qc.invalidateQueries({ queryKey: key })
       }

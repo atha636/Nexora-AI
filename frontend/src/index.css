@@ -491,3 +491,270 @@ tbody tr {
     transition: none;
   }
 }
+
+/* ---------- motion across the whole app ---------- */
+
+/* Pages assemble themselves: each block swings up into place, one after another. `backwards` fill, so no
+   transform stays behind to trap pop-ups. */
+@keyframes nx-rise {
+  from {
+    opacity: 0;
+    transform: perspective(900px) translateY(26px) rotateX(9deg) scale(0.98);
+  }
+}
+.nx-page {
+  animation: nx-fade-in 0.2s ease-out backwards;
+}
+.nx-page > * > *,
+.nx-stagger > * {
+  animation: nx-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.nx-page > * > :nth-child(2), .nx-stagger > :nth-child(2) { animation-delay: 60ms; }
+.nx-page > * > :nth-child(3), .nx-stagger > :nth-child(3) { animation-delay: 120ms; }
+.nx-page > * > :nth-child(4), .nx-stagger > :nth-child(4) { animation-delay: 180ms; }
+.nx-page > * > :nth-child(5), .nx-stagger > :nth-child(5) { animation-delay: 240ms; }
+.nx-page > * > :nth-child(6), .nx-stagger > :nth-child(6) { animation-delay: 300ms; }
+.nx-page > * > :nth-child(n + 7), .nx-stagger > :nth-child(n + 7) { animation-delay: 360ms; }
+
+/* cards inside a grid section follow each other */
+.nx-page section.grid > * {
+  animation: nx-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.nx-page section.grid > :nth-child(2) { animation-delay: 90ms; }
+.nx-page section.grid > :nth-child(3) { animation-delay: 180ms; }
+.nx-page section.grid > :nth-child(4) { animation-delay: 270ms; }
+.nx-page section.grid > :nth-child(5) { animation-delay: 360ms; }
+.nx-page section.grid > :nth-child(n + 6) { animation-delay: 450ms; }
+
+/* rows and list items slide in */
+@keyframes nx-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+.nx-page tbody tr,
+.nx-page ul.divide-y > li {
+  animation: nx-slide 0.35s ease-out backwards;
+}
+.nx-page tbody tr:nth-child(2), .nx-page ul.divide-y > li:nth-child(2) { animation-delay: 45ms; }
+.nx-page tbody tr:nth-child(3), .nx-page ul.divide-y > li:nth-child(3) { animation-delay: 90ms; }
+.nx-page tbody tr:nth-child(4), .nx-page ul.divide-y > li:nth-child(4) { animation-delay: 135ms; }
+.nx-page tbody tr:nth-child(5), .nx-page ul.divide-y > li:nth-child(5) { animation-delay: 180ms; }
+.nx-page tbody tr:nth-child(n + 6), .nx-page ul.divide-y > li:nth-child(n + 6) { animation-delay: 225ms; }
+
+/* chat messages */
+[role='log'] > * {
+  animation: nx-pop 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* two soft lights drifting behind the workspace */
+.nx-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nx-ambient::before,
+.nx-ambient::after {
+  content: '';
+  position: absolute;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-brand) 13%, transparent), transparent 65%);
+  animation: nx-drift 22s ease-in-out infinite alternate;
+}
+.nx-ambient::before {
+  top: -20vmax;
+  right: -10vmax;
+}
+.nx-ambient::after {
+  bottom: -24vmax;
+  left: 10%;
+  animation-duration: 29s;
+  animation-direction: alternate-reverse;
+}
+@keyframes nx-drift {
+  to {
+    transform: translate(-12vmax, 9vmax) scale(1.15);
+  }
+}
+
+/* a line of light runs under the top bar when the page changes */
+.nx-route {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, transparent, var(--color-brand), transparent);
+  transform: translateX(-100%);
+  animation: nx-route 0.7s ease-out;
+}
+@keyframes nx-route {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* pop-ups swing in; toasts slide in and count down */
+.nx-modal {
+  animation: nx-rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes nx-toast {
+  from {
+    opacity: 0;
+    transform: translateX(110%);
+  }
+}
+.nx-toast {
+  position: relative;
+  overflow: hidden;
+  animation: nx-toast 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+.nx-toast::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+  background: var(--color-brand);
+  transform-origin: left;
+  animation: nx-countdown 4.5s linear forwards;
+}
+@keyframes nx-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes nx-icon {
+  from {
+    transform: scale(0) rotate(-120deg);
+  }
+}
+.nx-icon-pop {
+  animation: nx-icon 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.4) 0.15s backwards;
+}
+
+/* progress bars fill up */
+@keyframes nx-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.nx-grow {
+  transform-origin: left;
+  animation: nx-grow 1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s backwards;
+}
+
+/* menu icons react to the pointer */
+#app-sidebar a svg {
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.5);
+}
+#app-sidebar a:hover svg {
+  transform: scale(1.22) rotate(-8deg);
+}
+
+/* a glint crosses the main button under the pointer */
+.nx-glint {
+  position: relative;
+  overflow: hidden;
+}
+.nx-glint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.nx-glint:hover:not(:disabled)::after {
+  transform: translateX(120%);
+  transition: transform 0.6s ease;
+}
+
+/* the bell shakes when something is waiting */
+.nx-ring {
+  transform-origin: 50% 10%;
+  animation: nx-ring 1.2s ease-in-out 0.5s 2;
+}
+@keyframes nx-ring {
+  15% { transform: rotate(18deg); }
+  30% { transform: rotate(-15deg); }
+  45% { transform: rotate(10deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(0); }
+}
+
+/* loading: three rings turning in 3D */
+.nx-orbit {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  transform-style: preserve-3d;
+  perspective: 200px;
+}
+.nx-orbit i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--color-brand);
+  border-bottom-color: color-mix(in srgb, var(--color-brand) 30%, transparent);
+  animation: nx-orbit-x 1.3s linear infinite;
+}
+.nx-orbit i:nth-child(2) { animation-name: nx-orbit-y; }
+.nx-orbit i:nth-child(3) { inset: 7px; animation-name: nx-orbit-z; animation-duration: 0.9s; }
+@keyframes nx-orbit-x {
+  from { transform: rotateX(65deg) rotateZ(0); }
+  to { transform: rotateX(65deg) rotateZ(360deg); }
+}
+@keyframes nx-orbit-y {
+  from { transform: rotateY(65deg) rotateZ(0); }
+  to { transform: rotateY(65deg) rotateZ(-360deg); }
+}
+@keyframes nx-orbit-z {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- motion off: by the switch, by the device, or on paper ---------- */
+:root[data-motion='off'] *:not(.animate-spin),
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+:root[data-motion='off'] .nx-reveal { opacity: 1; transform: none; }
+:root[data-motion='off'] .nx-draw { stroke-dashoffset: 0; }
+:root[data-motion='off'] .nx-tilt,
+:root[data-motion='off'] .nx-stand,
+:root[data-motion='off'] #app-sidebar a:hover svg { transform: none; }
+:root[data-motion='off'] .nx-route,
+:root[data-motion='off'] .nx-toast::after,
+:root[data-motion='off'] .nx-glint::after { display: none; }
+
+@media (prefers-reduced-motion: reduce), print {
+  .nx-page,
+  .nx-page *,
+  .nx-stagger > *,
+  [role='log'] > *,
+  .nx-ambient::before,
+  .nx-ambient::after,
+  .nx-modal,
+  .nx-toast,
+  .nx-icon-pop,
+  .nx-grow,
+  .nx-ring,
+  .nx-orbit i {
+    animation: none !important;
+  }
+  .nx-route,
+  .nx-toast::after,
+  .nx-glint::after {
+    display: none;
+  }
+  #app-sidebar a:hover svg {
+    transform: none;
+  }
+}

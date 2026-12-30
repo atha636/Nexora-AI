@@ -46,7 +46,7 @@ export default function LeadScoreCard({ leadId, onAction }: { leadId: string; on
             aria-valuenow={s.score}
             className="mb-3 h-2 overflow-hidden rounded-full bg-white/10"
           >
-            <div className="h-full rounded-full bg-brand" style={{ width: `${s.score}%` }} />
+            <div className="nx-grow h-full rounded-full bg-brand" style={{ width: `${s.score}%` }} />
           </div>
           <ul className="space-y-1 text-sm">
             {s.reasons.map((r) => (

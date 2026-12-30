@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
+import { PageLoader } from './components/ui/PageLoader'
 import ComingSoon from './pages/ComingSoon'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -38,7 +39,7 @@ const Assistant = lazy(() => import('./pages/Assistant'))
 
 export default function App() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading…</div>}>
+    <Suspense fallback={<PageLoader className="p-6" />}>
     <Routes>
       <Route index element={<Landing />} />
       <Route path="login" element={<Login />} />

@@ -35,7 +35,7 @@ export default function PlanAndSupport() {
                     <div className="flex justify-between text-sm"><span>{label}</span><span className="tabular-nums text-slate-400">{u.used} / {u.limit ?? 'unlimited'}</span></div>
                     {u.limit !== null && (
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-navy-700" role="progressbar" aria-label={`${label} used`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                        <div className={`h-full ${pct >= 90 ? 'bg-red-400' : pct >= 75 ? 'bg-amber-400' : 'bg-brand'}`} style={{ width: `${pct}%` }} />
+                        <div className={`nx-grow h-full ${pct >= 90 ? 'bg-red-400' : pct >= 75 ? 'bg-amber-400' : 'bg-brand'}`} style={{ width: `${pct}%` }} />
                       </div>
                     )}
                   </li>
