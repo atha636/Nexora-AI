@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useT } from '../../i18n'
 import { useAuth } from '../../lib/auth'
+import VerifyEmailBanner from '../account/VerifyEmailBanner'
 import SupportBanner from '../platform/SupportBanner'
 import { LanguageSwitcher } from '../ui/LanguageSwitcher'
 import { MotionToggle } from '../ui/MotionToggle'
@@ -78,6 +79,7 @@ export default function AppLayout() {
     <div className="relative isolate flex h-full flex-col print:block print:h-auto">
       <div className="nx-ambient print:hidden" aria-hidden />
       <SupportBanner />
+      <VerifyEmailBanner />
       <div className="flex min-h-0 flex-1 print:block">
         <aside
           id="app-sidebar"
