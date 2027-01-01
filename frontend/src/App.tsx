@@ -18,6 +18,7 @@ const Workflows = lazy(() => import('./pages/Workflows'))
 const Leads = lazy(() => import('./pages/Leads'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Goals = lazy(() => import('./pages/Goals'))
 const Roles = lazy(() => import('./pages/Roles'))
@@ -46,6 +47,7 @@ export default function App() {
       <Route path="signup" element={<Signup />} />
       <Route path="forgot-password" element={<ForgotPassword />} />
       <Route path="reset-password" element={<ResetPassword />} />
+      <Route path="verify-email" element={<VerifyEmail />} />
       <Route path="f/:slug" element={<PublicForm />} />
       <Route path="invite/:token" element={<AcceptInvite />} />
       <Route element={<ProtectedRoute />}>

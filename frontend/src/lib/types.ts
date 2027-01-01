@@ -28,6 +28,9 @@ export interface User {
   organization: Organization
   /** Platform operators (set from the command line only) get the console. The server decides; this only shows the link. */
   is_platform_admin: boolean
+  email_verified?: boolean
+  /** False when this server can't deliver the confirmation email, so there's nothing to ask for. */
+  email_verification_available?: boolean
   /** Present only while a platform operator is looking at this company read-only. */
   support: SupportInfo | null
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Link2, ShieldCheck, Moon, Sparkles, Sun, Trash2, UserPlus } from 'lucide-react'
+import { KeyRound, Link2, LogOut, ShieldCheck, Moon, Sparkles, Sun, Trash2, UserPlus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../components/ui/Button'
@@ -85,7 +85,7 @@ function PasswordSection() {
     onError: (e) => toast.error(errorMessage(e)),
   })
   return (
-    <Section title="Password" hint="Use at least 8 characters.">
+    <Section title="Password" hint="Use at least 8 characters. Changing it signs your other devices out.">
       <form
         className="grid max-w-md gap-3"
         onSubmit={(e: FormEvent) => {
@@ -109,6 +109,32 @@ function PasswordSection() {
           </Button>
         </div>
       </form>
+    </Section>
+  )
+}
+
+function SessionsSection() {
+  const toast = useToast()
+  const [asking, setAsking] = useState(false)
+  const signOut = useMutation({
+    mutationFn: authApi.signOutOthers,
+    onSuccess: () => toast.success('Your other devices have been signed out.'),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => setAsking(false),
+  })
+  return (
+    <Section title="Signed-in devices" hint="Lost a phone, or used a shared computer? Sign out everywhere except here.">
+      <Button variant="outline" onClick={() => setAsking(true)} disabled={signOut.isPending}>
+        <LogOut className="h-4 w-4" aria-hidden /> Sign out everywhere else
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        title="Sign out other devices?"
+        message="Every other phone and computer signed in to your account will have to sign in again."
+        confirmLabel="Sign them out"
+        onConfirm={() => signOut.mutate()}
+        onCancel={() => setAsking(false)}
+      />
     </Section>
   )
 }
@@ -400,6 +426,7 @@ export default function Settings() {
       </div>
       <ProfileSection />
       <PasswordSection />
+      <SessionsSection />
       <Section title="Install Nexora" hint="Use Nexora like a native app, with its own icon and window.">
         <InstallCard />
       </Section>

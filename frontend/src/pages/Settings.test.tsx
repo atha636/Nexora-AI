@@ -16,7 +16,7 @@ const team = [
 vi.mock('../lib/api', () => ({
   errorMessage: (e: unknown) => String(e),
   planApi: { usage: async () => ({ plan: 'free', plan_label: 'Free', usage: { members: { used: 1, limit: 10, overridden: false }, leads: { used: 0, limit: 1000, overridden: false }, documents: { used: 0, limit: 25, overridden: false } } }), supportAccess: async () => [] },
-  authApi: { team: async () => team },
+  authApi: { team: async () => team, signOutOthers: async () => { s.calls.push('signout'); return { access_token: 't' } } },
   rolesApi: { overview: async () => ({ builtin: [], custom: [], catalog: [], you_can_grant_sensitive: true }), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
   accountApi: { updateProfile: vi.fn(), changePassword: vi.fn(), renameOrganization: vi.fn(), updateOrganization: vi.fn(), uploadLogo: vi.fn(), removeLogo: vi.fn(), logoBlob: vi.fn() },
   teamApi: {
@@ -68,6 +68,14 @@ describe('Settings', () => {
     setup()
     await userEvent.selectOptions(await screen.findByLabelText('Role for Eve Employee'), 'builtin:manager')
     expect(s.calls).toContain('role:e:manager')
+  })
+
+  it('asks before signing other devices out', async () => {
+    setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out everywhere else' }))
+    expect(s.calls).toEqual([])
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign them out' }))
+    expect(s.calls).toContain('signout')
   })
 
   it('asks before removing someone', async () => {

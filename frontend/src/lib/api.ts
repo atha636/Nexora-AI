@@ -258,6 +258,16 @@ export const authApi = {
     (await api.post<{ access_token: string }>('/auth/login/2fa', { mfa_token: mfaToken, code })).data,
   logout: async () => api.post('/auth/logout'),
   me: async () => (await api.get<User>('/auth/me')).data,
+  /** Opens the link from the confirmation email. Works signed in or not. */
+  verifyEmail: async (token: string) => (await api.post<{ detail: string }>('/auth/verify-email', { token })).data,
+  resendVerification: async () =>
+    (await api.post<{ detail: string; dev_verify_link: string | null }>('/auth/resend-verification')).data,
+  /** Ends every other session. This device gets a fresh token and stays signed in. */
+  signOutOthers: async () => {
+    const { data } = await api.post<{ access_token: string }>('/auth/sign-out-others')
+    tokenStore.set(data.access_token)
+    return data
+  },
   team: async () => (await api.get<TeamMember[]>('/team')).data,
 }
 
@@ -272,8 +282,12 @@ export interface NewMemberInput {
 
 export const accountApi = {
   updateProfile: async (full_name: string) => (await api.patch<User>('/account/profile', { full_name })).data,
-  changePassword: async (current_password: string, new_password: string) =>
-    api.post('/account/password', { current_password, new_password }),
+  /** Changing the password signs other devices out; this one gets a new token, which must replace the old one. */
+  changePassword: async (current_password: string, new_password: string) => {
+    const { data } = await api.post<{ access_token: string }>('/account/password', { current_password, new_password })
+    tokenStore.set(data.access_token)
+    return data
+  },
   renameOrganization: async (name: string) => (await api.patch<User>('/account/organization', { name })).data,
   /** Send only what changes. `brand_color: ''` clears the colour. */
   updateOrganization: async (body: { name?: string; brand_color?: string }) =>
