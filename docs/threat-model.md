@@ -51,8 +51,8 @@ SQLite runs the automated suite, and it has no row-level security. So the databa
 
 ## Not covered, on purpose or not yet
 
-- **Email ownership is not verified.** An admin can create an account for an address they do not own. If that account is later invited elsewhere, the real owner should reset the password first.
-- **Changing or resetting a password does not end sign-ins already open**; tokens stay valid until they expire (8 hours).
+- **Email ownership is only checked where it matters most.** People are asked to confirm their address, and approving an email that will really be sent requires it. An admin can still create an account for an address they do not own; the real owner should reset the password before joining with it.
+- **Signing out on one device does not revoke that device's token.** Changing or resetting the password, or "Sign out everywhere else", ends the other sessions at once; an ordinary sign-out only deletes the token from that browser, and a copy of it would work until it expires (8 hours).
 - **Real email delivery, real model output and the hosted environment are untested** (no live Groq or mail provider in development). Model behaviour can differ from the scripted tests.
 - **In-memory rate limiting** is per server process. With more than one instance, move the counters to Redis. Behind a proxy, set `TRUST_PROXY_HEADERS` correctly or all visitors look like one address.
 - **The frontend policy allows `connect-src https:`** because the API address is not known until deployment. After deploying, replace it with the exact API origin.
