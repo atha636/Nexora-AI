@@ -52,7 +52,8 @@ def test_profile_password_and_org(client):
     bad = client.post("/api/v1/account/password", headers=owner, json={"current_password": "nope", "new_password": "anotherpass1"})
     assert bad.status_code == 400
     ok = client.post("/api/v1/account/password", headers=owner, json={"current_password": "supersecret1", "new_password": "anotherpass1"})
-    assert ok.status_code == 204
+    assert ok.status_code == 200 and ok.json()["access_token"]
+    owner = {"Authorization": f"Bearer {ok.json()['access_token']}"}  # older tokens are signed out
     assert client.post("/api/v1/auth/login", json={"email": "owner@acme.com", "password": "anotherpass1"}).status_code == 200
     assert client.patch("/api/v1/account/organization", headers=owner, json={"name": "Acme Inc"}).json()["organization"]["name"] == "Acme Inc"
     _, emp = add(client, owner, "e@acme.com")
