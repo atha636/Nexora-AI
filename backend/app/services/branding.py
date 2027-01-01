@@ -10,6 +10,7 @@ import re
 
 from PIL import Image, UnidentifiedImageError
 
+from app.services import verification
 from app.db.models import Organization
 from app.api.deps import AuthContext
 from app.core.permissions import ALL
@@ -79,5 +80,7 @@ def me_response(ctx: AuthContext, org: Organization) -> MeResponse:
         lead_scope=ctx.lead_scope,
         is_platform_admin=bool(ctx.user.is_platform_admin),
         support=_support_info(ctx),
+        email_verified=ctx.user.email_verified_at is not None,
+        email_verification_available=ctx.support_session is None and verification.can_deliver(),
         organization=organization_out(org),
     )

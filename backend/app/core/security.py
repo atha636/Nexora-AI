@@ -26,13 +26,14 @@ def verify_password(password: str, password_hash: str | None) -> bool:
         return False
 
 
-def create_access_token(subject: str, organization_id: str | None = None) -> str:
+def create_access_token(subject: str, organization_id: str | None = None, version: int = 0) -> str:
     """`organization_id` says which company this sign-in is for. It is signed by us, and the server still checks
     on every request that the person is a member of it, so it is a choice among their own companies and no more."""
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
+        "tv": version,  # must match the account's token_version, or the token has been signed out
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
@@ -41,8 +42,8 @@ def create_access_token(subject: str, organization_id: str | None = None) -> str
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
 
-def decode_access_claims(token: str) -> tuple[str, str | None] | None:
-    """(user id, company id or None), or None if the token is invalid or expired."""
+def decode_access_claims(token: str) -> tuple[str, str | None, int] | None:
+    """(user id, company id or None, token version), or None if the token is invalid or expired."""
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
     except jwt.PyJWTError:
@@ -52,7 +53,12 @@ def decode_access_claims(token: str) -> tuple[str, str | None] | None:
     sub, org = payload.get("sub"), payload.get("org")
     if not isinstance(sub, str):
         return None
-    return sub, org if isinstance(org, str) else None
+    return sub, org if isinstance(org, str) else None, _version(payload)
+
+
+def _version(payload: dict) -> int:
+    value = payload.get("tv", 0)  # tokens from before this existed count as version 0
+    return value if isinstance(value, int) else -1
 
 
 def decode_access_token(token: str) -> str | None:
@@ -97,6 +103,7 @@ def reset_token_matches(password_hash: str, fingerprint: str) -> bool:
 
 
 MFA_MINUTES = 5
+EMAIL_VERIFY_HOURS = 48
 
 
 def create_mfa_token(user_id: str) -> str:
@@ -115,19 +122,43 @@ def decode_mfa_token(token: str) -> str | None:
     sub = payload.get("sub")
     return sub if payload.get("purpose") == "mfa" and isinstance(sub, str) else None
 
-def create_support_token(admin_id: str, session_id: str, expires_at: datetime) -> str:
+def create_support_token(admin_id: str, session_id: str, expires_at: datetime, version: int = 0) -> str:
     """A platform operator's read-only pass into ONE company, valid until the session expires.
     purpose="support" means decode_access_token() rejects it, so it can never be used as a normal login."""
-    payload = {"sub": admin_id, "sid": session_id, "purpose": "support", "iat": datetime.now(timezone.utc), "exp": expires_at}
+    payload = {"sub": admin_id, "sid": session_id, "purpose": "support", "tv": version, "iat": datetime.now(timezone.utc), "exp": expires_at}
     return jwt.encode(payload, get_settings().secret_key, algorithm=ALGORITHM)
 
 
-def decode_support_token(token: str) -> tuple[str, str] | None:
-    """(admin id, session id), or None if this is not a valid support token."""
+def decode_support_token(token: str) -> tuple[str, str, int] | None:
+    """(admin id, session id, token version), or None if this is not a valid support token."""
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
     except jwt.PyJWTError:
         return None
     if payload.get("purpose") != "support" or not isinstance(payload.get("sub"), str) or not isinstance(payload.get("sid"), str):
         return None
-    return payload["sub"], payload["sid"]
+    return payload["sub"], payload["sid"], _version(payload)
+
+
+def create_email_verify_token(user_id: str, email: str) -> str:
+    """Proves someone can read this mailbox. Tied to the address, so it is useless if the address changes."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": user_id, "purpose": "verify-email", "fp": _fingerprint(email.lower()),
+        "iat": now, "exp": now + timedelta(hours=EMAIL_VERIFY_HOURS),
+    }
+    return jwt.encode(payload, get_settings().secret_key, algorithm=ALGORITHM)
+
+
+def decode_email_verify_token(token: str) -> tuple[str, str] | None:
+    try:
+        payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("purpose") != "verify-email" or not isinstance(payload.get("sub"), str):
+        return None
+    return payload["sub"], str(payload.get("fp", ""))
+
+
+def email_fingerprint_matches(email: str, fingerprint: str) -> bool:
+    return _fingerprint(email.lower()) == fingerprint

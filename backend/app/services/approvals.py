@@ -120,6 +120,9 @@ def approve(db: Session, ctx: AuthContext, approval_id: uuid.UUID, note: str | N
         if not ctx.can("approvals.decide"):
             raise ApprovalError(403, "You don't have permission to do that")
         raise ApprovalError(403, "You can't approve your own request. Ask another manager or an admin.")
+    # Only when a real message would leave: a throwaway sign-up must not be able to send mail from this server.
+    if not get_email_provider().simulated and ctx.user.email_verified_at is None:
+        raise ApprovalError(403, "Confirm your own email address before approving emails that will really be sent.")
     a = _claim(db, ctx, approval_id, "approved", note)
     log_activity(db, ctx, entity_type="approval", entity_id=a.id, action="approval.approved")
     db.commit()

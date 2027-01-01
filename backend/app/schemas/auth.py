@@ -86,6 +86,8 @@ class MeResponse(BaseModel):
     permissions: list[str] = []  # what this person may do; the UI shows or hides things from this
     lead_scope: str = "all"  # which leads this person can see: all | team | own
     is_platform_admin: bool = False  # platform staff only: shows the console in the menu
+    email_verified: bool = False
+    email_verification_available: bool = False  # false when this server cannot deliver the link
     support: SupportInfo | None = None
     organization: OrganizationOut
 
@@ -171,3 +173,12 @@ class InviteJoin(BaseModel):
 class InviteAccept(BaseModel):
     full_name: Name
     password: Password
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(max_length=2000)
+
+
+class ResendVerificationResponse(BaseModel):
+    detail: str
+    dev_verify_link: str | None = None  # development with simulated email only

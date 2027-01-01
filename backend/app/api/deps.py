@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.core.security import create_access_token, decode_access_claims, decode_access_token, decode_support_token
+from app.core.security import create_access_token, decode_access_claims, decode_support_token
 from app.core.permissions import ROLE_LABELS, builtin, clean
 from app.db.models import (
     ActivityLog,
@@ -110,7 +110,7 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)  # SQLite hands back naive datetimes
 
 
-def _support_context(request: Request, db: Session, admin_id: str, session_id: str) -> AuthContext:
+def _support_context(request: Request, db: Session, admin_id: str, session_id: str, version: int) -> AuthContext:
     """A platform operator's read-only view of one company. Checked on EVERY request, not only when it starts:
     the session must still be open and unexpired, and the operator must still be a platform admin with 2FA."""
     try:
@@ -126,7 +126,7 @@ def _support_context(request: Request, db: Session, admin_id: str, session_id: s
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This support session has ended", headers={"WWW-Authenticate": "Bearer"})
     admin = db.get(Profile, sess.admin_id)
     org = db.get(Organization, sess.organization_id)
-    if admin is None or org is None or not admin.is_platform_admin or not admin.totp_enabled:
+    if admin is None or org is None or not admin.is_platform_admin or not admin.totp_enabled or admin.token_version != version:
         raise _unauthorized()
     if request.method not in SAFE_METHODS:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "A support view is read-only")
@@ -170,7 +170,8 @@ def issue_token(db: Session, user_id: uuid.UUID) -> str:
     """A login token for a fresh sign-in. It names the company, so that losing access to it signs the person
     out instead of quietly moving them into another company in the middle of their work."""
     m = default_membership(db, user_id)
-    return create_access_token(str(user_id), str(m.organization_id) if m else None)
+    version = db.scalar(select(Profile.token_version).where(Profile.id == user_id)) or 0
+    return create_access_token(str(user_id), str(m.organization_id) if m else None, version)
 
 
 def _resolve_context(request: Request, creds: HTTPAuthorizationCredentials | None, db: Session, allow_suspended: bool) -> AuthContext:
@@ -189,7 +190,7 @@ def _resolve_context(request: Request, creds: HTTPAuthorizationCredentials | Non
         raise _unauthorized()
 
     user = db.get(Profile, user_id)
-    if user is None:
+    if user is None or user.token_version != claims[2]:  # signed out everywhere, or the password changed
         raise _unauthorized()
 
     if chosen is None:  # a token from before company switching
@@ -241,14 +242,14 @@ def get_platform_admin(
     was promoted from the command line, and two-factor switched on. Everyone else gets 404, as if it didn't exist."""
     if creds is None:
         raise _unauthorized()
-    sub = decode_access_token(creds.credentials)
-    if sub is None:
+    claims = decode_access_claims(creds.credentials)
+    if claims is None:
         raise _unauthorized()
     try:
-        user = db.get(Profile, uuid.UUID(sub))
+        user = db.get(Profile, uuid.UUID(claims[0]))
     except ValueError:
         raise _unauthorized()
-    if user is None:
+    if user is None or user.token_version != claims[2]:
         raise _unauthorized()
     if not user.is_platform_admin:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")

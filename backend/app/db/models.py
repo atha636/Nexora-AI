@@ -95,6 +95,9 @@ class Profile(Base):
     totp_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)  # newest code step already used
     # Platform staff only. Can be set ONLY from the command line (python -m app.cli), never through the API.
     is_platform_admin: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # Raised to sign every existing login out: on password change or reset, and on request.
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

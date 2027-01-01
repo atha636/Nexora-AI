@@ -6,14 +6,14 @@ from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFil
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_auth_context, log_activity, require_permission
-from app.core.security import hash_password, verify_password
+from app.core.security import create_access_token, hash_password, verify_password
 from sqlalchemy import select
 
 from app.core.ratelimit import rate_limit
 from app.db.models import Organization, Profile, SupportSession
 from app.db.session import get_db
 from app.schemas.account import OrganizationUpdate, PasswordChange, ProfileUpdate
-from app.schemas.auth import MeResponse
+from app.schemas.auth import MeResponse, TokenResponse
 from app.schemas.platform import LimitInfo, PlanUsage, SupportAccessEntry
 from app.services import plans
 from app.services.branding import MAX_LOGO_BYTES, LogoError, clean_logo, me_response
@@ -35,15 +35,17 @@ def update_profile(
     return _me(ctx, db.get(Organization, ctx.organization_id))
 
 
-@router.post("/password", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(rate_limit("password", 5))])
+@router.post("/password", response_model=TokenResponse, dependencies=[Depends(rate_limit("password", 5))])
 def change_password(
     body: PasswordChange, ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)
-) -> None:
+) -> TokenResponse:
     if not verify_password(body.current_password, ctx.user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
     ctx.user.password_hash = hash_password(body.new_password)
+    ctx.user.token_version += 1  # every other device is signed out; this one gets a new token
     log_activity(db, ctx, entity_type="member", entity_id=ctx.user.id, action="password.changed")
     db.commit()
+    return TokenResponse(access_token=create_access_token(str(ctx.user.id), str(ctx.organization_id), ctx.user.token_version))
 
 
 @router.patch("/organization", response_model=MeResponse)

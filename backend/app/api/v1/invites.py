@@ -220,7 +220,7 @@ def accept_invite(token: str, body: InviteAccept, db: Session = Depends(get_db))
     except IntegrityError:  # two people used the link at the same instant
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists. Sign in instead.")
-    return TokenResponse(access_token=create_access_token(str(user.id), str(inv.organization_id)))
+    return TokenResponse(access_token=create_access_token(str(user.id), str(inv.organization_id), user.token_version))
 
 
 @public_router.post("/{token}/join", response_model=LoginResponse, dependencies=[Depends(rate_limit("invite_join", 10))])
@@ -259,4 +259,4 @@ def join_with_existing_account(token: str, body: InviteJoin, db: Session = Depen
     except IntegrityError:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "You are already in this company. Sign in instead.")
-    return LoginResponse(access_token=create_access_token(str(user.id), str(inv.organization_id)))
+    return LoginResponse(access_token=create_access_token(str(user.id), str(inv.organization_id), user.token_version))

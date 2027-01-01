@@ -252,7 +252,7 @@ def start_view(company_id: uuid.UUID, body: ViewBody, pc: PlatformContext = Depe
         body=f"Reason: {body.reason}. It lasts {SUPPORT_MINUTES} minutes and cannot change anything.", link="/settings",
     )
     db.commit()
-    token = create_support_token(str(pc.user.id), str(sess.id), sess.expires_at)
+    token = create_support_token(str(pc.user.id), str(sess.id), sess.expires_at, pc.user.token_version)
     return ViewSession(session_id=sess.id, token=token, expires_at=sess.expires_at, organization_id=org.id, organization_name=org.name)
 
 
