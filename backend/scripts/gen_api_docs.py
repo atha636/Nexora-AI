@@ -12,7 +12,7 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 
 ## Conventions
 
-- **Auth**: `Authorization: Bearer <token>` from `POST /auth/login`. Only `/health`, `/public/*` and the sign-up, login, password-reset and invitation-accept calls need no token.
+- **Auth**: `Authorization: Bearer <token>` from `POST /auth/login`. Only `/health`, `/public/*` and the sign-up, login, password-reset, email-confirmation and invitation-accept calls need no token.
 - **Tenancy**: the organization is taken from the signed-in user's membership; never send an organization id. Another tenant's record returns `404`.
 - **Roles and permissions**: built-in roles rank `employee < manager < admin < owner`; companies can also define custom roles made of named permissions. Insufficient access returns `403`.
 - **Platform console** (`/platform/*`): only for platform operators (promoted from the command line, two-factor required). Everyone else gets `404`. Support sessions are read-only and time-limited.

@@ -52,7 +52,7 @@ def main() -> None:
             return
 
         org = Organization(name="Nexora Demo Co", created_at=now - timedelta(days=365))
-        owner = Profile(email=DEMO_EMAIL, full_name="Demo Owner", password_hash=hash_password(DEMO_PASSWORD))
+        owner = Profile(email=DEMO_EMAIL, full_name="Demo Owner", password_hash=hash_password(DEMO_PASSWORD), email_verified_at=datetime.now(timezone.utc))
         db.add_all([org, owner])
         db.flush()
         db.add(OrganizationMember(organization_id=org.id, profile_id=owner.id, role="owner"))
