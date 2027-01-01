@@ -202,6 +202,11 @@ export const en = {
   'pf.contactHint': 'Please give an email address or a phone number so we can reach you.',
   'pf.privacy': 'We only use your details to get back to you.',
   'pf.retry': 'Try again',
+  'verify.banner': 'Please confirm your email address ({email}).',
+  'verify.send': 'Send me the link',
+  'verify.sending': 'Sending…',
+  'verify.sent': 'Sent. Check your inbox.',
+  'verify.devLink': 'Development: open the link',
 } as const
 
 export type Key = keyof typeof en
