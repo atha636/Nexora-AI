@@ -1,9 +1,10 @@
 import uuid
 from decimal import Decimal
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    Date,
     JSON,
     CheckConstraint,
     DateTime,
@@ -47,6 +48,9 @@ APPROVAL_STATUSES = ("pending", "approved", "rejected", "executed", "failed", "c
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+QUOTE_STATUSES = ("draft", "sent", "accepted", "declined")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -874,4 +878,43 @@ class AssistantMemory(Base):
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
     text: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Quote(Base):
+    """A price offer to a lead. Once accepted it can also be billed: the same row then carries the invoice number."""
+
+    __tablename__ = "quotes"
+    __table_args__ = (
+        CheckConstraint(_in("status", QUOTE_STATUSES), name="ck_quote_status"),
+        UniqueConstraint("organization_id", "seq", name="uq_quotes_org_seq"),
+        UniqueConstraint("organization_id", "invoice_seq", name="uq_quotes_org_invoice_seq"),
+        Index("ix_quotes_org_created", "organization_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    # Money records outlive the people and leads they point at, so the customer's details are copied onto the quote.
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"), nullable=True, index=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    sale_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sales.id", ondelete="SET NULL"), nullable=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    invoice_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="draft")
+    title: Mapped[str] = mapped_column(String(120))
+    customer_name: Mapped[str] = mapped_column(String(120))
+    customer_company: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    customer_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    seller_details: Mapped[str] = mapped_column(String(600), default="")
+    notes: Mapped[str] = mapped_column(String(1000), default="")
+    items: Mapped[list] = mapped_column(JSON)  # [{"description", "quantity", "unit_price"}], numbers kept as strings
+    tax_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    tax: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    invoiced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
