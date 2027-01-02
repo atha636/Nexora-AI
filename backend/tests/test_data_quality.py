@@ -80,7 +80,7 @@ def test_every_table_that_points_at_a_lead_is_known_to_the_merge():
     """If a new table gets a lead_id, this fails until someone decides how a merge should treat it."""
     assert lead_references() == sorted([
         ("email_drafts", "lead_id"), ("lead_notes", "lead_id"), ("meetings", "lead_id"),
-        ("sales", "lead_id"), ("tasks", "lead_id"), ("workflow_executions", "lead_id"),
+        ("quotes", "lead_id"), ("sales", "lead_id"), ("tasks", "lead_id"), ("workflow_executions", "lead_id"),
     ])
     for table, _ in lead_references():
         assert "organization_id" in Base.metadata.tables[table].c  # the merge only touches the caller's organization
