@@ -25,6 +25,7 @@ const PAGES: { to: string; label: string; icon: LucideIcon; perms?: string[]; ke
   { to: '/assistant', label: 'AI Assistant', icon: MessageSquare, keywords: 'chat agent ask' },
   { to: '/leads', label: 'CRM leads', icon: Users, keywords: 'customers pipeline' },
   { to: '/tasks', label: 'Tasks', icon: ListChecks, keywords: 'follow up reminders todo overdue' },
+  { to: '/quotes', label: 'Quotes and invoices', icon: FileText, keywords: 'quotation bill estimate unpaid gst' },
   { to: '/knowledge', label: 'Knowledge', icon: BookOpen, keywords: 'documents rag upload' },
   { to: '/goals', label: 'Sales goals', icon: Target, keywords: 'target quota monthly progress' },
   { to: '/data-quality', label: 'Data quality', icon: CopyCheck, keywords: 'duplicates merge clean missing email phone' },

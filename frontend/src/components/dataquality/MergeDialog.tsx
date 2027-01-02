@@ -6,7 +6,7 @@ import { dataQualityApi, errorMessage } from '../../lib/api'
 
 const FIELD: Record<string, string> = { email: 'Email', phone: 'Phone', company: 'Company', city: 'City', source: 'Source', assigned_to: 'Owner', team_id: 'Team' }
 const TABLE: Record<string, string> = {
-  tasks: 'task', lead_notes: 'note', meetings: 'meeting', sales: 'sale', email_drafts: 'email draft', workflow_executions: 'workflow run',
+  tasks: 'task', lead_notes: 'note', meetings: 'meeting', sales: 'sale', quotes: 'quote', email_drafts: 'email draft', workflow_executions: 'workflow run',
 }
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
