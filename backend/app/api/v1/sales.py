@@ -11,7 +11,7 @@ from app.services.access import get_visible_lead, lead_conditions
 from app.db.models import Lead, OrganizationMember, Sale
 from app.db.session import get_db
 from app.schemas.analytics import SaleCreate, SaleOut
-from app.services.goals import check_achieved
+from app.services.sales import add_sale
 from app.services.task_reminders import aware
 
 router = APIRouter(prefix="/sales", tags=["sales"])
@@ -72,34 +72,15 @@ def record_sale(
     if is_member is None:
         raise HTTPException(422, "Salesperson is not in your organization")
 
-    sale = Sale(
-        organization_id=ctx.organization_id,
-        lead_id=body.lead_id,
+    sale = add_sale(
+        db,
+        ctx,
+        lead=lead,
         salesperson_id=salesperson_id,
         amount=Decimal(str(round(body.amount, 2))),
         sold_at=sold_at,
+        mark_won=body.mark_won,
     )
-    db.add(sale)
-    db.flush()
-    log_activity(
-        db,
-        ctx,
-        entity_type="sale",
-        entity_id=sale.id,
-        action="sale.recorded",
-        details={"amount": float(sale.amount)},
-    )
-    if body.mark_won and lead is not None and lead.status != "won":
-        log_activity(
-            db,
-            ctx,
-            entity_type="lead",
-            entity_id=lead.id,
-            action="lead.updated",
-            details={"changed": {"status": [lead.status, "won"]}},
-        )
-        lead.status = "won"
-    check_achieved(db, ctx.organization_id, sale)  # tells people the first time a monthly goal is reached
     db.commit()
     db.refresh(sale)
     return _out(sale)
