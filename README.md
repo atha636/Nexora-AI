@@ -63,6 +63,7 @@ Nexora puts one assistant in front of all of it. The assistant does not just cha
 - **Custom fields** per company (text, number, date, choice, checkbox), validated on the server on every write.
 - **Teams and assignment rules**: leads can be scoped to a team and auto-assigned.
 - Lead detail page with activity timeline, notes with **@mentions**, tasks and reminders.
+- **Quotes and invoices** from a lead: server-side totals with GST, accepted quotes record the sale (before tax), numbered invoices with payment tracking, print or save as PDF.
 - **Lead scoring** and a **sales forecast**.
 - **CSV / Excel import** with preview, validation and duplicate handling.
 - Message **templates** (email and WhatsApp) with safe placeholders, plus one-tap WhatsApp and call links.
@@ -336,7 +337,7 @@ Frontend: `VITE_API_URL` points at the backend `/api/v1` base URL.
 | Identity | `organizations`, `profiles`, `organization_members`, `roles`, `invitations`, `backup_codes` |
 | Teams | `teams`, `team_members`, `assignment_rules` |
 | Platform | `support_sessions`, `platform_audit_log` |
-| CRM | `leads`, `custom_fields`, `lead_notes`, `tasks`, `saved_views`, `sales`, `sales_goals`, `lead_forms` |
+| CRM | `leads`, `custom_fields`, `lead_notes`, `tasks`, `saved_views`, `sales`, `quotes`, `sales_goals`, `lead_forms` |
 | Knowledge | `documents`, `document_chunks` (pgvector) |
 | AI | `conversations`, `messages`, `agent_runs`, `tool_executions`, `answer_feedback` |
 | Email and approvals | `email_drafts`, `email_templates`, `approval_requests` |

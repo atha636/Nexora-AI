@@ -276,6 +276,24 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | GET | `/public/forms/{slug}` |
 | POST | `/public/forms/{slug}/submit` |
 
+### Quotes
+
+| Method | Path |
+|---|---|
+| GET | `/quotes` |
+| POST | `/quotes` |
+| GET | `/quotes/defaults` |
+| GET | `/quotes/{quote_id}` |
+| PUT | `/quotes/{quote_id}` |
+| DELETE | `/quotes/{quote_id}` |
+| POST | `/quotes/{quote_id}/send` |
+| POST | `/quotes/{quote_id}/reopen` |
+| POST | `/quotes/{quote_id}/decline` |
+| POST | `/quotes/{quote_id}/accept` |
+| POST | `/quotes/{quote_id}/invoice` |
+| POST | `/quotes/{quote_id}/paid` |
+| DELETE | `/quotes/{quote_id}/paid` |
+
 ### Reports
 
 | Method | Path |
@@ -400,4 +418,4 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/docs` and th
 | POST | `/workflows/{workflow_id}/execute` |
 | GET | `/workflows/{workflow_id}/executions` |
 
-_204 endpoints._
+_217 endpoints._
