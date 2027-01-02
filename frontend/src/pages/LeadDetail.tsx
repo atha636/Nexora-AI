@@ -11,6 +11,7 @@ import LeadChat from '../components/leads/LeadChat'
 import LeadNotes from '../components/leads/LeadNotes'
 import LeadScoreCard from '../components/leads/LeadScoreCard'
 import LeadMeetings from '../components/meetings/LeadMeetings'
+import LeadQuotes from '../components/quotes/LeadQuotes'
 import LeadSales from '../components/sales/LeadSales'
 import RecordSaleModal from '../components/sales/RecordSaleModal'
 import LeadTasks from '../components/tasks/LeadTasks'
@@ -52,6 +53,24 @@ function describe(e: ActivityEvent): string {
       return `Meeting cancelled: ${(e.details?.title as string) ?? ''}`
     case 'meeting.notes_saved':
       return `Meeting notes saved${e.details?.tasks ? ` · ${e.details.tasks} follow-up${e.details.tasks === 1 ? '' : 's'} added` : ''}`
+    case 'quote.created':
+      return `Quote ${(e.details?.number as string) ?? ''} written`
+    case 'quote.sent':
+      return `Quote ${(e.details?.number as string) ?? ''} marked as sent`
+    case 'quote.accepted':
+      return `Quote ${(e.details?.number as string) ?? ''} accepted`
+    case 'quote.declined':
+      return `Quote ${(e.details?.number as string) ?? ''} declined`
+    case 'quote.reopened':
+      return `Quote ${(e.details?.number as string) ?? ''} reopened`
+    case 'quote.deleted':
+      return `Quote draft ${(e.details?.number as string) ?? ''} deleted`
+    case 'invoice.created':
+      return `Invoice ${(e.details?.number as string) ?? ''} created`
+    case 'invoice.paid':
+      return `Invoice ${(e.details?.number as string) ?? ''} paid`
+    case 'invoice.unpaid':
+      return `Invoice ${(e.details?.number as string) ?? ''} marked as unpaid again`
     default:
       return e.action
   }
@@ -186,6 +205,7 @@ export default function LeadDetail() {
           </dl>
         </Card>
         <LeadScoreCard leadId={l.id} onAction={(kind) => kind === 'email' && setDrafting(true)} />
+        <LeadQuotes leadId={l.id} />
         <LeadSales lead={l} />
         <LeadTasks leadId={l.id} />
         <LeadMeetings leadId={l.id} />

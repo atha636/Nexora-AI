@@ -1296,3 +1296,49 @@ export interface SaleInput {
   salesperson_id?: string
   mark_won?: boolean
 }
+
+// ---------- quotes & invoices ----------
+export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'declined'
+export type QuoteFilter = QuoteStatus | 'unpaid' | 'paid'
+
+export interface QuoteLine {
+  description: string
+  quantity: number
+  unit_price: number
+}
+
+export interface QuoteInput {
+  title: string
+  items: QuoteLine[]
+  tax_percent: number
+  valid_until: string | null
+  seller_details: string
+  notes: string
+}
+
+export interface Quote {
+  id: string
+  number: string
+  invoice_number: string | null
+  status: QuoteStatus
+  title: string
+  lead_id: string | null
+  customer_name: string
+  customer_company: string | null
+  customer_email: string | null
+  seller_details: string
+  notes: string
+  items: (QuoteLine & { amount: number })[]
+  tax_percent: number
+  subtotal: number
+  tax: number
+  total: number
+  valid_until: string | null
+  due_date: string | null
+  overdue: boolean
+  sale_recorded: boolean
+  accepted_at: string | null
+  invoiced_at: string | null
+  paid_at: string | null
+  created_at: string
+}

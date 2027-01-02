@@ -104,6 +104,9 @@ import type {
   ViewSession,
   Sale,
   SaleInput,
+  Quote,
+  QuoteFilter,
+  QuoteInput,
 } from './types'
 
 export const TOKEN_KEY = 'nexora_token'
@@ -420,6 +423,23 @@ export const templatesApi = {
 
 export const contactApi = {
   log: async (leadId: string, channel: 'call' | 'whatsapp' | 'email') => api.post(`/leads/${leadId}/contact`, { channel }),
+}
+
+export const quotesApi = {
+  list: async (params: { lead_id?: string; show?: QuoteFilter } = {}) =>
+    (await api.get<{ items: Quote[]; unpaid_total: number }>('/quotes', { params })).data,
+  get: async (id: string) => (await api.get<Quote>(`/quotes/${id}`)).data,
+  defaults: async () => (await api.get<{ seller_details: string; tax_percent: number }>('/quotes/defaults')).data,
+  create: async (leadId: string, body: QuoteInput) => (await api.post<Quote>('/quotes', { ...body, lead_id: leadId })).data,
+  update: async (id: string, body: QuoteInput) => (await api.put<Quote>(`/quotes/${id}`, body)).data,
+  remove: async (id: string) => api.delete(`/quotes/${id}`),
+  send: async (id: string) => (await api.post<Quote>(`/quotes/${id}/send`)).data,
+  reopen: async (id: string) => (await api.post<Quote>(`/quotes/${id}/reopen`)).data,
+  decline: async (id: string) => (await api.post<Quote>(`/quotes/${id}/decline`)).data,
+  accept: async (id: string, record_sale: boolean) => (await api.post<Quote>(`/quotes/${id}/accept`, { record_sale })).data,
+  invoice: async (id: string, due_date: string | null) => (await api.post<Quote>(`/quotes/${id}/invoice`, { due_date })).data,
+  paid: async (id: string) => (await api.post<Quote>(`/quotes/${id}/paid`)).data,
+  undoPaid: async (id: string) => (await api.delete<Quote>(`/quotes/${id}/paid`)).data,
 }
 
 export const salesApi = {

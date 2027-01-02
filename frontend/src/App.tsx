@@ -30,6 +30,8 @@ const LeadForms = lazy(() => import('./pages/LeadForms'))
 const AcceptInvite = lazy(() => import('./pages/AcceptInvite'))
 const PublicForm = lazy(() => import('./pages/PublicForm'))
 const Reports = lazy(() => import('./pages/Reports'))
+const Quotes = lazy(() => import('./pages/Quotes'))
+const QuoteDetail = lazy(() => import('./pages/QuoteDetail'))
 const Tasks = lazy(() => import('./pages/Tasks'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const DataQuality = lazy(() => import('./pages/DataQuality'))
@@ -65,6 +67,8 @@ export default function App() {
           <Route path="leads" element={<Leads />} />
           <Route path="leads/:id" element={<LeadDetail />} />
           <Route path="tasks" element={<Tasks />} />
+          <Route path="quotes" element={<Quotes />} />
+          <Route path="quotes/:id" element={<QuoteDetail />} />
           <Route path="goals" element={<Goals />} />
           <Route path="data-quality" element={<DataQuality />} />
           <Route path="roles" element={<Roles />} />

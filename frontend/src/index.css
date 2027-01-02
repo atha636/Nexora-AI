@@ -380,6 +380,10 @@ tbody tr {
 
 /* Printing (Reports → "Download PDF"): drop the app chrome, let the page flow across sheets, keep blocks together. */
 @media print {
+  /* Without this a dark theme paints the page margins dark. */
+  :root {
+    color-scheme: light !important;
+  }
   html,
   body,
   #root {
@@ -399,6 +403,39 @@ tbody tr {
   @page {
     margin: 14mm;
   }
+}
+
+.nx-paper {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact; /* keep the logo tile when "background graphics" is off */
+  background: #fff;
+  color: #14181b;
+  border-radius: 12px;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
+}
+.nx-paper > * + * { margin-top: 1.25rem; }
+.nx-paper-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.25rem; }
+.nx-paper-right { text-align: right; margin-left: auto; }
+.nx-paper h2 { font-size: 26px; font-weight: 700; }
+.nx-paper h3 { font-size: 16px; font-weight: 600; }
+.nx-paper-company { font-size: 17px; font-weight: 700; margin-top: 0.5rem; }
+.nx-paper-muted { color: #5b666e; }
+.nx-paper-pre { white-space: pre-line; overflow-wrap: anywhere; }
+.nx-paper-paid { color: #066b44; font-weight: 700; }
+.nx-paper-scroll { overflow-x: auto; }
+.nx-paper table { width: 100%; border-collapse: collapse; }
+.nx-paper th, .nx-paper td { border-bottom: 1px solid #dde3e6; padding: 0.5rem 0.25rem; text-align: right; vertical-align: top; }
+.nx-paper th:first-child, .nx-paper td:first-child { text-align: left; overflow-wrap: anywhere; }
+.nx-paper th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: #5b666e; }
+.nx-paper tr, .nx-paper-totals { break-inside: avoid; }
+.nx-paper-totals { display: grid; grid-template-columns: auto auto; justify-content: end; column-gap: 2rem; row-gap: 0.25rem; text-align: right; }
+.nx-paper-grand { font-size: 18px; font-weight: 700; border-top: 2px solid #14181b; padding-top: 0.25rem; }
+@media print {
+  .nx-paper { box-shadow: none; padding: 0; border-radius: 0; }
+  .nx-ambient { display: none !important; }
 }
 
 /* ---------- landing page: 3D and motion ---------- */
