@@ -12,6 +12,7 @@ export const hi: Record<Key, string> = {
   'nav.assistant': 'AI सहायक',
   'nav.crm': 'CRM',
   'nav.tasks': 'कार्य',
+  'nav.quotes': 'कोटेशन',
   'nav.knowledge': 'नॉलेज',
   'nav.analytics': 'एनालिटिक्स',
   'nav.reports': 'रिपोर्ट',

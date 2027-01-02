@@ -12,6 +12,7 @@ export const en = {
   'nav.assistant': 'AI Assistant',
   'nav.crm': 'CRM',
   'nav.tasks': 'Tasks',
+  'nav.quotes': 'Quotes',
   'nav.knowledge': 'Knowledge',
   'nav.analytics': 'Analytics',
   'nav.reports': 'Reports',
